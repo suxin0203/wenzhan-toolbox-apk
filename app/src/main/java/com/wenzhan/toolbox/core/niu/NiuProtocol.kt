@@ -1,0 +1,241 @@
+package com.wenzhan.toolbox.core.niu
+
+/**
+ * 小牛控制器调压协议层(纯 Kotlin,无 Android 依赖)。
+ *
+ * 帧格式来源:视频素材截图逐字节抄录(十进制转十六进制),两族帧均为 20 字节、
+ * 完全固定、无校验计算,仅在对应位置替换电压字节/档位索引。
+ * 详见 Desktop\文栈工具箱\ble-apk-analysis\小牛调压APP分析报告.md。
+ */
+
+/** 电压档位。 */
+enum class VoltageLevel(
+    val volts: Int,
+    /** 单线串口帧倒数第 2 字节(即十进制 48/60/72 原值)。 */
+    val uartByte: Int,
+    /** 485 帧倒数第 3 字节的档位索引。 */
+    val rs485Index: Int,
+) {
+    V48(48, 0x30, 0x02),
+    V60(60, 0x3C, 0x03),
+    V72(72, 0x48, 0x05);
+
+    companion object {
+        fun fromVolts(volts: Int): VoltageLevel = entries.first { it.volts == volts }
+    }
+}
+
+/** 控制器协议族:单线串口车型 / RS485 车型。 */
+enum class NiuProtocolFamily(val label: String) {
+    UART_SINGLE_WIRE("单线串口"),
+    RS485("485");
+}
+
+/** ByteArray 与十六进制字符串互转。 */
+object HexCodec {
+
+    private val HEX_DIGITS = "0123456789ABCDEF".toCharArray()
+
+    /** 字节转十六进制串,默认空格分隔:[0x43,0x54] -> "43 54"。 */
+    fun toHex(bytes: ByteArray, separator: String = " "): String =
+        bytes.joinToString(separator) { b ->
+            val v = b.toInt() and 0xFF
+            "${HEX_DIGITS[v ushr 4]}${HEX_DIGITS[v and 0x0F]}"
+        }
+
+    /**
+     * 十六进制串转字节。容忍空格/冒号/大小写,奇数长度自动前补 0
+     * (与参考 APP 行为一致,便于手动输入)。含非法字符时抛 [IllegalArgumentException]。
+     */
+    fun fromHex(hex: String): ByteArray {
+        val cleaned = normalize(hex)
+        val out = ByteArray(cleaned.length / 2)
+        for (i in out.indices) {
+            out[i] = ((Character.digit(cleaned[i * 2], 16) shl 4) or Character.digit(cleaned[i * 2 + 1], 16)).toByte()
+        }
+        return out
+    }
+
+    /** 清理并规范用户输入:去空格/冒号、转大写、奇数长度前补 0。非法字符抛异常。 */
+    fun normalize(hex: String): String {
+        val cleaned = hex.replace(" ", "").replace(":", "").uppercase()
+        require(cleaned.isNotEmpty()) { "输入为空" }
+        require(cleaned.all { it in '0'..'9' || it in 'A'..'F' }) { "含非法十六进制字符: \"$hex\"" }
+        return if (cleaned.length % 2 == 1) "0$cleaned" else cleaned
+    }
+}
+
+/** 电池电流规格(485 配置帧倒数第 2 字节)。代码为控制器查表值,非算术关系,来源=教程第7图。 */
+enum class CurrentCode(val ah: Int, val code: Int) {
+    A26(26, 0x03),
+    A35(35, 0x08),
+    A38(38, 0x06),
+    A45(45, 0x0C),
+    A48(48, 0x07);
+
+    companion object {
+        fun fromAh(ah: Int): CurrentCode? = entries.firstOrNull { it.ah == ah }
+    }
+}
+
+/** 容量配置档(485 帧族,功能码 38 86)。数值按"整数部分字节+小数部分字节"编码:39.5Ah→39,50。 */
+enum class CapacityLevel(val label: String, val intPart: Int, val fracPart: Int) {
+    AH39_5("39.5Ah", 39, 50),
+    AH23("23Ah", 23, 0);
+}
+
+/**
+ * 一线通帧族的其他功能指令(限速/仪表/报警),来源=教程第1图十进制抄录。
+ * 均为固定帧,与"设置额定电压"共用帧头结构,仅参数字节不同。
+ */
+enum class ExtraCommand(val label: String, val frame: ByteArray) {
+    UNLOCK_SPEED_ALARM(
+        "解限速和报警音",
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F571A231F"),
+    ),
+    LIMIT_SPEED_ALARM_ON(
+        "限速并开超速报警",
+        // 独立帧,不与其他共头部
+        HexCodec.fromHex("435438571A231F0D223D1E3C164D2960571A231F"),
+    ),
+    DASH_25_REMOVE(
+        "解除仪表25码上限",
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F541A231F"),
+    ),
+    DASH_25_RESTORE(
+        "恢复仪表25码上限",
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F5419231F"),
+    ),
+    ALARM_ONLY_OFF(
+        "单独解报警音",
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F561D231F"),
+    ),
+    SPEED_ONLY_UNLOCK(
+        "单独解限速",
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F561C231F"),
+    ),
+    X3_UNLOCK_SPEED(
+        "X3车型解限速",
+        HexCodec.fromHex("4354553B160C2C213D3E5C1C1736164F571A231F"),
+    ),
+    X3_LIMIT_SPEED(
+        "X3车型限速",
+        HexCodec.fromHex("4354553B160C2C213D3E5C1C1736164F571B231F"),
+    );
+
+    companion object {
+        fun fromLabel(label: String): ExtraCommand? = entries.firstOrNull { it.label == label }
+    }
+}
+
+/**
+ * 小牛车机蓝牙名识别。
+ * 真实广播名形如 "NIU Link 82D6"、"NIU Link+ E230"(末尾 4 位随车不同),
+ * 旧模块也有 "NIU-xxx" 形态;识别规则以 NIU 为关键词,不做精确全名匹配。
+ */
+object NiuDeviceFilter {
+
+    /** 名称规范化后以 NIU 开头,或包含 "NIU LINK",即视为小牛车机。 */
+    fun isNiuVehicle(name: String?): Boolean {
+        val n = name?.trim()?.uppercase() ?: return false
+        return n.startsWith("NIU") || n.contains("NIU LINK")
+    }
+}
+
+/** 调压指令帧构造。 */
+object NiuFrames {
+
+    /** 单线串口帧前 18 字节(所有电压档共用)。 */
+    private val UART_HEAD: ByteArray =
+        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F571A")
+    private const val UART_TAIL: Int = 0x1F
+
+    /** 485 帧前 17 字节;其后为 电压码 + 电流码 + 固定尾字节。 */
+    private val RS485_HEAD: ByteArray =
+        HexCodec.fromHex("4354553B0B0C4C633D165C2B17362D2757")
+    private const val RS485_TAIL: Int = 0x1A
+
+    /** 容量配置帧前 17 字节(功能码 26 56 与电压配置的 27 57 区分)。 */
+    private val CAPACITY_HEAD: ByteArray =
+        HexCodec.fromHex("4354553B0B0C4C633D165C2B17362D2656")
+
+    /** 构造"设置额定电压"指令帧(20 字节)。 */
+    fun buildSetVoltage(family: NiuProtocolFamily, level: VoltageLevel): ByteArray =
+        when (family) {
+            NiuProtocolFamily.UART_SINGLE_WIRE ->
+                UART_HEAD + byteArrayOf(level.uartByte.toByte(), UART_TAIL.toByte())
+            NiuProtocolFamily.RS485 -> buildConfig485(level, CurrentCode.A26)
+        }
+
+    /**
+     * 485 配置帧泛化:倒数第 3 字节=电压码、倒数第 2 字节=电流码(按电池规格选),
+     * 教程原话"按照你电池的规格改动倒数第三、第二的数字"。
+     * [buildSetVoltage] 的 485 分支等价于本函数 + 默认 26Ah(与视频素材帧一致)。
+     */
+    fun buildConfig485(level: VoltageLevel, current: CurrentCode): ByteArray =
+        RS485_HEAD + byteArrayOf(level.rs485Index.toByte(), current.code.toByte(), RS485_TAIL.toByte())
+
+    /** 容量配置帧(485 帧族,功能码不同:…2D 26 56 + 整数字节 + 小数字节 + 1A)。 */
+    fun buildCapacity(cap: CapacityLevel): ByteArray =
+        CAPACITY_HEAD + byteArrayOf(cap.intPart.toByte(), cap.fracPart.toByte(), RS485_TAIL.toByte())
+
+    /** 一线通其他功能指令帧(固定 20 字节)。 */
+    fun buildExtra(cmd: ExtraCommand): ByteArray = cmd.frame
+
+    /** 全部已知帧 → 解析结果注册表(解析器与日志描述共用)。 */
+    internal fun knownFrames(): List<Pair<ByteArray, NiuFrameParser.Result>> = buildList {
+        for (f in NiuProtocolFamily.entries) {
+            for (v in VoltageLevel.entries) {
+                add(buildSetVoltage(f, v) to NiuFrameParser.Result.VoltageFrame(f, v))
+            }
+        }
+        for (c in ExtraCommand.entries) {
+            add(buildExtra(c) to NiuFrameParser.Result.Extra(c))
+        }
+        for (cap in CapacityLevel.entries) {
+            add(buildCapacity(cap) to NiuFrameParser.Result.Capacity(cap))
+        }
+    }
+
+    /**
+     * 握手/唤醒帧:视频素材只截取到电压设置帧,握手帧留空待补,不编造。
+     * 拿到真实帧后把十六进制串填进 [HANDSHAKE_HEX] 即自动生效。
+     */
+    private val HANDSHAKE_HEX: Map<NiuProtocolFamily, String> = mapOf(
+        NiuProtocolFamily.UART_SINGLE_WIRE to "",
+        NiuProtocolFamily.RS485 to "",
+    )
+
+    /** 握手帧未配置时返回 null,调用方应跳过握手步骤。 */
+    fun buildHandshake(family: NiuProtocolFamily): ByteArray? =
+        HANDSHAKE_HEX[family]?.takeIf { it.isNotBlank() }?.let { HexCodec.fromHex(it) }
+}
+
+/** 识别收/发帧内容,用于日志展示与模拟车机的响应判断。 */
+object NiuFrameParser {
+
+    sealed interface Result {
+        data class VoltageFrame(val family: NiuProtocolFamily, val level: VoltageLevel) : Result
+        data class Extra(val command: ExtraCommand) : Result
+        data class Capacity(val cap: CapacityLevel) : Result
+    }
+
+    private val registry: List<Pair<ByteArray, Result>> by lazy { NiuFrames.knownFrames() }
+
+    /** 与全部已知帧(6 调压 + 8 其他功能 + 2 容量)做精确匹配;不匹配返回 null。 */
+    fun parse(frame: ByteArray): Result? {
+        if (frame.size != 20) return null
+        return registry.firstOrNull { it.first.contentEquals(frame) }?.second
+    }
+
+    /** 人类可读的帧描述,如"单线串口·设置60V"。 */
+    fun describe(frame: ByteArray): String {
+        if (frame.size != 20) return "未知帧(${HexCodec.toHex(frame)})"
+        return when (val r = parse(frame)) {
+            is Result.VoltageFrame -> "${r.family.label}·设置${r.level.volts}V"
+            is Result.Extra -> "一线通·${r.command.label}"
+            is Result.Capacity -> "485·配置容量${r.cap.label}"
+            null -> "未知帧(${HexCodec.toHex(frame)})"
+        }
+    }
+}

@@ -1,0 +1,129 @@
+package com.wenzhan.toolbox.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.util.Base64
+import android.util.Log
+
+/**
+ * 轻量键值存储。管理员密码经 AndroidKeyStore AES-GCM 加密后落盘（设备端可用）。
+ */
+object AppStore {
+
+    private lateinit var sp: SharedPreferences
+
+    /** 应用级 Context，供无 Context 的单例（服务开关等）使用。 */
+    @Volatile
+    var appContext: Context? = null
+        private set
+
+    fun init(context: Context) {
+        if (::sp.isInitialized) return
+        sp = context.getSharedPreferences("wenzhan", Context.MODE_PRIVATE)
+        appContext = context.applicationContext
+    }
+
+    var token: String
+        get() = sp.getString("token", "") ?: ""
+        set(v) = sp.edit().putString("token", v).apply()
+
+    var batterySn: String
+        get() = sp.getString("batterySn", "B300DEMO00000A") ?: ""
+        set(v) = sp.edit().putString("batterySn", v).apply()
+
+    /** 自动刷新间隔秒数，默认 60（与小程序一致）。 */
+    var intervalSec: Int
+        get() = sp.getInt("intervalSec", 60)
+        set(v) = sp.edit().putInt("intervalSec", v).apply()
+
+    var lockName: String
+        get() = sp.getString("lockName", "home") ?: ""
+        set(v) = sp.edit().putString("lockName", v).apply()
+
+    var nextIndex: Int
+        get() = sp.getInt("lockNextIndex", 0)
+        set(v) = sp.edit().putInt("lockNextIndex", ((v % 100) + 100) % 100).apply()
+
+    /** 管理员密码，优先 AndroidKeyStore 加密存储；Keystore 不可用时降级混淆存储并打日志。 */
+    var managerPassword: String
+        get() {
+            val stored = sp.getString("managerPwd", "") ?: ""
+            if (stored.isEmpty()) return ""
+            return try {
+                if (stored.startsWith("X1:")) {
+                    val data = Base64.decode(stored.substring(3), Base64.NO_WRAP)
+                    String(data.map { ((it - 0x5A) and 0xFF).toByte() }.toByteArray(), Charsets.UTF_8)
+                } else {
+                    KeystoreBox.decrypt(stored)
+                }
+            } catch (t: Throwable) {
+                Log.e("AppStore", "decrypt manager pwd failed", t)
+                ""
+            }
+        }
+        set(v) {
+            val stored = try {
+                KeystoreBox.encrypt(v)
+            } catch (t: Throwable) {
+                Log.w("AppStore", "Keystore 不可用，降级混淆存储", t)
+                "X1:" + Base64.encodeToString(
+                    v.toByteArray(Charsets.UTF_8).map { ((it + 0x5A) and 0xFF).toByte() }.toByteArray(),
+                    Base64.NO_WRAP
+                )
+            }
+            sp.edit().putString("managerPwd", stored).apply()
+        }
+
+    /** 悬浮胶囊大小：s / m / l */
+    var capsuleSize: String
+        get() = sp.getString("capsuleSize", "m") ?: "m"
+        set(v) = sp.edit().putString("capsuleSize", v).apply()
+
+    /** 生成历史，JSON 数组字符串：[{pwd,count,time,used}] */
+    var lockHistory: String
+        get() = sp.getString("lockHistory", "[]") ?: "[]"
+        set(v) = sp.edit().putString("lockHistory", v).apply()
+}
+
+/** AndroidKeyStore AES-GCM 封装（仅设备端可用）。 */
+object KeystoreBox {
+
+    private const val ALIAS = "wenzhan_master"
+
+    private fun secretKey(): javax.crypto.SecretKey {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
+        val generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore")
+        generator.init(
+            android.security.keystore.KeyGenParameterSpec.Builder(
+                ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    fun encrypt(plain: String): String {
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKey(), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val out = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(iv + out, Base64.NO_WRAP)
+    }
+
+    fun decrypt(data: String): String {
+        val raw = Base64.decode(data, Base64.NO_WRAP)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.DECRYPT_MODE,
+            secretKey(),
+            javax.crypto.spec.GCMParameterSpec(128, raw.copyOfRange(0, 12))
+        )
+        return String(cipher.doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8)
+    }
+}

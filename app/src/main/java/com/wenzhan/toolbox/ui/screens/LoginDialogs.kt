@@ -1,0 +1,166 @@
+package com.wenzhan.toolbox.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wenzhan.toolbox.core.battery.BatteryRepository
+import com.wenzhan.toolbox.core.battery.MemberClient
+import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.logs.RequestLog
+import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.Mut
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun TokenLoginDialog(onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(AppStore.token) }
+    var msg by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("token 登录") },
+        text = {
+            Column {
+                Text("粘贴或输入从小程序抓取的 token，保存后自动刷新。", fontSize = 11.5.sp, color = Mut)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.trim() },
+                    label = { Text("token") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (msg.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(msg, color = Bad, fontSize = 11.5.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (text.length < 8) {
+                    msg = "token 长度不对（应是一段 UUID）"
+                    return@TextButton
+                }
+                AppStore.token = text
+                RequestLog.entry("token 保存 ${text.take(8)}…")
+                BatteryRepository.refresh()
+                onDismiss()
+            }) { Text("保存并刷新", color = Acc) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+@Composable
+fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var mobile by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var countdown by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(countdown) {
+        if (countdown > 0) { delay(1000); countdown -= 1 }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("短信登录") },
+        text = {
+            Column {
+                Text("与小程序同链路：手机号获取验证码后登录，返回 token。", fontSize = 11.sp, color = Mut)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = mobile,
+                    onValueChange = { mobile = it.filter(Char::isDigit).take(11) },
+                    label = { Text("手机号") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.filter(Char::isDigit).take(6) },
+                        label = { Text("验证码") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        onClick = {
+                            if (mobile.length != 11) { status = "请输入 11 位手机号"; return@TextButton }
+                            if (countdown > 0) return@TextButton
+                            scope.launch {
+                                busy = true
+                                val r = withContext(Dispatchers.IO) { MemberClient().getSmsCode(mobile) }
+                                busy = false
+                                status = if (r.success) { countdown = 60; "验证码已发送" } else (r.message ?: "发送失败")
+                            }
+                        },
+                        enabled = countdown <= 0 && mobile.length == 11 && !busy
+                    ) { Text(if (countdown > 0) "${countdown}s" else "获取验证码") }
+                }
+                if (status.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 11.5.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (mobile.length != 11) { status = "请输入 11 位手机号"; return@Button }
+                    if (code.length < 4) { status = "请输入验证码"; return@Button }
+                    busy = true; status = "登录中…"
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }
+                        busy = false
+                        if (r.success && r.token != null) {
+                            AppStore.token = r.token
+                            RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
+                            onLoginSuccess()
+                        } else {
+                            status = "登录失败：${r.message ?: "未知错误"}"
+                        }
+                    }
+                },
+                enabled = !busy
+            ) { Text(if (busy) "登录中…" else "登录") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}

@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+
+# ==== 构建产物与本地环境 ====
+*.apk
+.cxx/
+.kotlin/

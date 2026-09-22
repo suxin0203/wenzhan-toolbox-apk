@@ -1,0 +1,273 @@
+package com.wenzhan.toolbox.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wenzhan.toolbox.core.battery.BatteryFormat
+import com.wenzhan.toolbox.core.battery.BatteryRepository
+import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.CardBg2
+import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.ui.theme.Warn
+import java.util.concurrent.TimeUnit
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
+    val state by BatteryRepository.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        if (BatteryRepository.state.value.snapshot == null &&
+            BatteryRepository.state.value.error == null &&
+            !BatteryRepository.state.value.expired
+        ) BatteryRepository.refresh()
+    }
+
+    PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = { BatteryRepository.refresh() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        ) {
+            HomeTopBar()
+
+            // 失效或未登录（token 被清/未设置）统一走横幅，提供去设置的入口
+            if (state.expired || state.error == "未登录") {
+                ExpiredBanner(onOpenSettings = onOpenSettings)
+                Spacer(Modifier.height(10.dp))
+            } else state.error?.let {
+                Text("刷新失败：$it", color = Warn, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+            }
+
+            val snap = state.snapshot
+            val pct = snap?.volume ?: 0
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CardBg2),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        FreshnessChip(snap)
+                        Text("72V · 20 串", color = Mut, fontSize = 12.sp)
+                    }
+                    if (snap == null) {
+                        // 首次无数据：骨架占位
+                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF39414F))
+                        Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0x12FFFFFF), RoundedCornerShape(5.dp)))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                            Box(Modifier.height(7.dp).width(7.dp).background(Mut, CircleShape))
+                            Text("  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉或点右上角刷新"}",
+                                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Color.White else Mut)
+                        }
+                    } else {
+                        val pctColor = when {
+                            pct < 20 -> Bad
+                            pct <= 30 -> Warn
+                            else -> Acc
+                        }
+                        Text(
+                            "$pct%",
+                            fontSize = 96.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = pctColor,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0x12FFFFFF), RoundedCornerShape(5.dp))) {
+                            Box(
+                                Modifier.fillMaxWidth(pct.coerceIn(0, 100) / 100f).height(10.dp)
+                                    .background(pctColor, RoundedCornerShape(5.dp))
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        StatusLine(snap)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 第二级：三张重点卡（温度档位：三元锂 45°C 充电上限 / 60°C 告警；压差 0.1V 红线）
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                val temp = snap?.let { BatteryFormat.tempC(it.temp).toDoubleOrNull() }
+                val tempColor = when {
+                    temp == null -> null
+                    temp >= 60 -> Bad
+                    temp >= 45 -> Warn
+                    else -> Acc
+                }
+                KeyCard(Modifier.weight(1f), snap?.let { BatteryFormat.tempC(it.temp) } ?: "--", "°C", "电芯温度", tempColor)
+                val diff = snap?.diffMv ?: -1
+                KeyCard(
+                    Modifier.weight(1f),
+                    if (diff >= 0) "$diff" else "--",
+                    "mV", "单体压差",
+                    stateColor = if (diff < 0) null else when {
+                        diff < 20 -> Acc
+                        diff < 100 -> Warn
+                        else -> Bad
+                    }
+                )
+                KeyCard(Modifier.weight(1f), snap?.let { BatteryFormat.voltageV(it.voltage) } ?: "--", "V", "总电压", null)
+            }
+
+            // 第三级合并为一行轻文本，不再用卡片
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "电流 ${snap?.let { BatteryFormat.currentA(it.current) } ?: "--"}A   ·   " +
+                    "SOH ${snap?.soh ?: "--"}%   ·   循环 ${snap?.cycle ?: "--"} 次   ·   容量 ${snap?.let { BatteryFormat.capacityAh(it.capacity) } ?: "--"}Ah",
+                fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onOpenDetail, modifier = Modifier.fillMaxWidth()) {
+                Text("详细信息 · 单体电压 / 位置 →")
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeTopBar() {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                AppStore.batterySn,
+                color = Mut,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .background(Color(0x0AFFFFFF), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "↻ 刷新",
+                color = Acc,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { BatteryRepository.refresh() }.padding(4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FreshnessChip(snap: BatteryRepository.Snapshot?) {
+    if (snap == null) {
+        Pill("未刷新", color = Mut, filled = false)
+        return
+    }
+    if (snap.reportTime == 0L) {
+        Pill("上报时间未知", color = Warn)
+        return
+    }
+    val ageMin = TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - snap.reportTime)
+    when {
+        ageMin <= 5 -> Pill("在线 · $ageMin 分钟前上报", color = Acc)
+        ageMin <= 30 -> Pill("$ageMin 分钟前上报", color = Warn)
+        else -> Pill("⚠ $ageMin 分钟未上报 · 可能过期", color = Bad)
+    }
+}
+
+@Composable
+private fun Pill(text: String, color: Color, filled: Boolean = true) {
+    Text(
+        text,
+        color = color,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .background(if (filled) color.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp)
+    )
+}
+
+@Composable
+private fun StatusLine(snap: BatteryRepository.Snapshot) {
+    val pct = snap.volume
+    val currentA = BatteryFormat.currentANum(snap.current)
+    val charging = !currentA.isNaN() && currentA > 0
+    val (main, sub, color) = when {
+        pct < 20 -> Triple("低电量 · 建议先充电", "约可骑 ${(pct * 71) / 100} km", Warn)
+        charging -> Triple("充电中", "预计 ${snap.estimateFull} 分钟充满", Acc)
+        else -> Triple("静置中", "", Acc)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.height(7.dp).width(7.dp).background(color, CircleShape))
+        Text("  $main", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        if (sub.isNotEmpty()) Text("   $sub", fontSize = 11.sp, color = Mut)
+    }
+}
+
+@Composable
+private fun KeyCard(modifier: Modifier, value: String, unit: String, label: String, stateColor: Color?) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF12161F)), shape = RoundedCornerShape(13.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = stateColor ?: Color.White)
+                Text(unit, fontSize = 11.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
+            }
+            Text(label, fontSize = 10.5.sp, color = Mut)
+        }
+    }
+}
+
+@Composable
+private fun ExpiredBanner(onOpenSettings: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Bad.copy(alpha = 0.15f)), shape = RoundedCornerShape(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("登录已失效", color = Bad, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            Button(
+                onClick = onOpenSettings,
+                colors = ButtonDefaults.buttonColors(containerColor = Bad),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+            ) { Text("去设置重新登录", fontSize = 11.sp) }
+        }
+    }
+}

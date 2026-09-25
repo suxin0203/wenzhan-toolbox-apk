@@ -80,10 +80,6 @@ object AppStore {
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()
 
-    /** 升级提示被「稍后」忽略的接口版本名（空=无） */
-    var ignoredUpgradeVersion: String
-        get() = sp.getString("ignoredUpgradeVersion", "") ?: ""
-        set(v) = sp.edit().putString("ignoredUpgradeVersion", v).apply()
 
     /** 远程配置缓存：最后一次拉取成功的原始 JSON（拉取失败时兜底） */
     var remoteConfigJson: String?

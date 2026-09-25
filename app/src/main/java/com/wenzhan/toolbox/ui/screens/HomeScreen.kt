@@ -55,6 +55,9 @@ import java.util.concurrent.TimeUnit
 // 会话级已弹公告 id：进程存活期间保持（切 tab 重建 composition 不丢失），冷启动重置
 private var sessionShownPopupId: String? = null
 
+// 会话级升级弹窗标记：每次冷启动（新进程）都重新弹升级提醒
+private var sessionUpgradeShown = false
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
@@ -66,11 +69,17 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
     val cfg = remoteState.config
     val disabled = cfg != null && !cfg.appEnabled
 
-    // 升级「稍后」：响应式记录被忽略的版本名（同时持久化，跨重启生效）
-    var ignoredUpgrade by remember { mutableStateOf(AppStore.ignoredUpgradeVersion) }
-    val upgrade = cfg?.update?.takeIf {
-        RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME) &&
-            it.versionName.isNotEmpty() && it.versionName != ignoredUpgrade
+    // 升级判定：远程 versionName 大于本地就提示；「稍后」只在本会话内不再弹，每次冷启动都重新提醒
+    var activeUpgrade by remember { mutableStateOf<RemoteConfigClient.UpdateInfo?>(null) }
+    val upgradeCandidate = cfg?.update?.takeIf {
+        it.versionName.isNotEmpty() &&
+            RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME)
+    }
+    LaunchedEffect(upgradeCandidate) {
+        if (upgradeCandidate != null && !sessionUpgradeShown) {
+            sessionUpgradeShown = true
+            activeUpgrade = upgradeCandidate
+        }
     }
 
     // 公告「知道了」：响应式记录已读 id（同时持久化），弹窗立即消失
@@ -224,11 +233,12 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         }
     }
 
-    // 远程升级弹窗：远程 versionName 大于本地时提示
-    upgrade?.let { u ->
+    // 远程升级弹窗：稍后/点外部只关闭，下次冷启动重新提醒（真正升级后版本名追上即不再弹）
+    activeUpgrade?.let { u ->
         val ctx = androidx.compose.ui.platform.LocalContext.current
+        fun close() { activeUpgrade = null }
         AlertDialog(
-            onDismissRequest = { if (!u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionName) },
+            onDismissRequest = { if (!u.forceUpdate) close() },
             // 强制升级：返回键/点外部均不可关闭
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = !u.forceUpdate,
@@ -252,16 +262,13 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl))
                             )
                         }
-                        if (u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionName)
+                        close()
                     }) { Text("立即升级") }
                 }
             },
             dismissButton = {
                 if (!u.forceUpdate) {
-                    TextButton(onClick = {
-                        ignoredUpgrade = u.versionName
-                        RemoteConfigRepository.ackUpgrade(u.versionName)
-                    }) { Text("稍后") }
+                    TextButton(onClick = { close() }) { Text("稍后") }
                 }
             }
         )

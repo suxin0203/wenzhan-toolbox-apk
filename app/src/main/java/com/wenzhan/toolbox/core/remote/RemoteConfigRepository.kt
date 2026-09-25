@@ -49,8 +49,4 @@ object RemoteConfigRepository {
         }.start()
     }
 
-    /** 用户点「稍后」的版本名：该版本不再弹升级提示（接口发更新版本名会重新提示）。 */
-    fun ackUpgrade(versionName: String) {
-        AppStore.ignoredUpgradeVersion = versionName
-    }
 }

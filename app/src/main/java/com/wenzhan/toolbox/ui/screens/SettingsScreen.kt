@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wenzhan.toolbox.core.battery.BatteryRepository
+import com.wenzhan.toolbox.core.remote.RemoteConfigClient
+import com.wenzhan.toolbox.core.remote.RemoteConfigRepository
 import com.wenzhan.toolbox.core.battery.MemberClient
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.logs.RequestLog
@@ -83,6 +85,9 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var showTokenDialog by remember { mutableStateOf(false) }
     var showSmsDialog by remember { mutableStateOf(false) }
     var configUrlText by remember { mutableStateOf(AppStore.configUrl) }
+    val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
+    val remoteVersionText = remoteState.config?.update?.versionName
+        ?.takeIf { it.isNotEmpty() } ?: "--"
     // 远程配置地址即时保存（写入后下次启动生效）
     LaunchedEffect(configUrlText) {
         kotlinx.coroutines.delay(400)
@@ -259,8 +264,12 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("版本", color = Mut, fontSize = 12.sp)
+                    Text("当前版本", color = Mut, fontSize = 12.sp)
                     Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Color.White, fontSize = 12.sp)
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("接口最新版本", color = Mut, fontSize = 12.sp)
+                    Text(remoteVersionText, color = Color.White, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("数据来源", color = Mut, fontSize = 12.sp)

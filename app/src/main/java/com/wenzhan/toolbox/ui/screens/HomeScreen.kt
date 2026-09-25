@@ -52,6 +52,9 @@ import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Warn
 import java.util.concurrent.TimeUnit
 
+// 会话级已弹公告 id：进程存活期间保持（切 tab 重建 composition 不丢失），冷启动重置
+private var sessionShownPopupId: String? = null
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
@@ -72,9 +75,8 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
 
     // 公告「知道了」：响应式记录已读 id（同时持久化），弹窗立即消失
     var ackedPopupId by remember { mutableStateOf(AppStore.lastPopupId) }
-    val popupInfo = cfg?.popup?.takeIf {
-        it.enabled && it.id.isNotEmpty() && it.id != ackedPopupId
-    }
+    // 当前显示的公告弹窗：与「是否该弹」判定解耦，点按钮/点外部才关闭
+    var activePopup by remember { mutableStateOf<RemoteConfigClient.PopupInfo?>(null) }
 
     LaunchedEffect(Unit) {
         RemoteConfigRepository.refreshAsync()
@@ -82,6 +84,17 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
             BatteryRepository.state.value.error == null &&
             !BatteryRepository.state.value.expired
         ) BatteryRepository.refresh()
+    }
+
+    // 公告触发判定：新 id + 未已读 + 本会话未弹过 → 打开弹窗（本会话只弹一次，切 tab 不重复）
+    LaunchedEffect(cfg) {
+        val p = cfg?.popup
+        if (p != null && p.enabled && p.id.isNotEmpty() &&
+            p.id != ackedPopupId && p.id != sessionShownPopupId
+        ) {
+            sessionShownPopupId = p.id
+            activePopup = p
+        }
     }
 
     PullToRefreshBox(
@@ -216,6 +229,11 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
             onDismissRequest = { if (!u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionCode) },
+            // 强制升级：返回键/点外部均不可关闭
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = !u.forceUpdate,
+                dismissOnClickOutside = !u.forceUpdate
+            ),
             title = { Text("发现新版本 ${u.versionName}") },
             text = {
                 Column {
@@ -249,11 +267,14 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         )
     }
 
-    // 远程公告弹窗：enabled + 新 id 才弹；once=true 点过记录不再弹
-    popupInfo?.let { p ->
+    // 远程公告弹窗：once=true 点过记录不再弹（跨启动）；once=false 每次启动弹一次
+    activePopup?.let { p ->
         fun ack() {
-            if (p.once) AppStore.lastPopupId = p.id
-            ackedPopupId = p.id
+            if (p.once) {
+                AppStore.lastPopupId = p.id
+                ackedPopupId = p.id
+            }
+            activePopup = null
         }
         AlertDialog(
             onDismissRequest = { ack() },

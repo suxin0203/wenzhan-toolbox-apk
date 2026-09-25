@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * 远程配置仓库：拉取 → 解析 → 本地缓存兜底。
  * 拉取失败静默使用缓存，完全不影响本地功能（设计文档 §3）。
+ * 节流：60 秒内不重复拉取（手动 force 跳过）。
  */
 object RemoteConfigRepository {
 
@@ -19,26 +20,37 @@ object RemoteConfigRepository {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
-    /** 用户点「稍后」的版本：本版本不再弹升级提示（换更新版本号会重新提示）。 */
-    fun ackUpgrade(versionCode: Int) {
-        AppStore.ignoredUpgradeCode = versionCode
-    }
+    private var lastFetchMs = 0L
+    private const val THROTTLE_MS = 60_000L
 
-    fun refreshAsync() {
+    /** 拉取远程配置。force=true 跳过节流（手动刷新/重试用）。 */
+    fun refreshAsync(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastFetchMs < THROTTLE_MS) return
+        lastFetchMs = now
+
         Thread {
             val raw = RemoteConfigClient.fetchRaw()
             val cfg = raw?.let { RemoteConfigClient.parse(it) }
             when {
                 cfg != null -> {
                     AppStore.remoteConfigJson = raw
-                    _state.value = UiState(config = cfg)
+                    _state.value = _state.value.copy(config = cfg, loading = false, lastError = null)
                 }
                 else -> {
                     // 拉取/解析失败：用上次成功缓存兜底
                     val cached = AppStore.remoteConfigJson?.let { RemoteConfigClient.parse(it) }
-                    _state.value = UiState(config = cached, lastError = if (cached == null) "拉取失败" else null)
+                    _state.value = _state.value.copy(
+                        config = cached, loading = false,
+                        lastError = if (cached == null) "拉取失败" else null
+                    )
                 }
             }
         }.start()
+    }
+
+    /** 用户点「稍后」的版本：本版本不再弹升级提示（换更新版本号会重新提示）。 */
+    fun ackUpgrade(versionCode: Int) {
+        AppStore.ignoredUpgradeCode = versionCode
     }
 }

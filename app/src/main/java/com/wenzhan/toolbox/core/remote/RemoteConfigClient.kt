@@ -10,6 +10,7 @@ import java.net.URL
  */
 object RemoteConfigClient {
 
+    // 正式地址：mock 平台（远程控制入口）
     const val CONFIG_URL =
         "https://mock.presstime.cn/mock/668d6511cb2f4f1158f6063b/example/wztools"
     const val CONNECT_TIMEOUT = 15_000
@@ -40,8 +41,11 @@ object RemoteConfigClient {
     )
 
     /** 同步拉取原始 JSON（调用方放后台线程），失败返回 null。 */
-    fun fetchRaw(): String? = try {
-        val conn = URL(CONFIG_URL).openConnection() as HttpURLConnection
+    fun effectiveUrl(): String =
+        com.wenzhan.toolbox.data.AppStore.configUrl.ifBlank { CONFIG_URL }
+
+    fun fetchRaw(url: String = effectiveUrl()): String? = try {
+        val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = CONNECT_TIMEOUT
         conn.readTimeout = READ_TIMEOUT
         conn.requestMethod = "GET"

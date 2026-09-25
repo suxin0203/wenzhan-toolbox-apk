@@ -89,6 +89,11 @@ object AppStore {
         get() = sp.getString("remoteConfigJson", null)
         set(v) = sp.edit().putString("remoteConfigJson", v).apply()
 
+    /** 远程配置地址：空 = 默认 mock 地址 */
+    var configUrl: String
+        get() = sp.getString("configUrl", "") ?: ""
+        set(v) = sp.edit().putString("configUrl", v).apply()
+
     /** 首页公告弹窗已读 id（popup.once 用） */
     var lastPopupId: String
         get() = sp.getString("lastPopupId", "") ?: ""

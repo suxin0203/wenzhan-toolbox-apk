@@ -82,6 +82,12 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var showTokenDialog by remember { mutableStateOf(false) }
     var showSmsDialog by remember { mutableStateOf(false) }
+    var configUrlText by remember { mutableStateOf(AppStore.configUrl) }
+    // 远程配置地址即时保存（写入后下次启动生效）
+    LaunchedEffect(configUrlText) {
+        kotlinx.coroutines.delay(400)
+        if (configUrlText != AppStore.configUrl) AppStore.configUrl = configUrlText
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("设置", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -226,6 +232,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             }
         }
 
+        Spacer(Modifier.height(12.dp))
         Spacer(Modifier.height(12.dp))
         // 排查工具
         Text("排查工具", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)

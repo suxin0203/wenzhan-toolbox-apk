@@ -58,17 +58,22 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
-    var popupShownId by remember { mutableStateOf(AppStore.lastPopupId) }
 
     // 远程配置消费
     val cfg = remoteState.config
     val disabled = cfg != null && !cfg.appEnabled
+
+    // 升级「稍后」：响应式记录被忽略的版本号（同时持久化，跨重启生效）
+    var ignoredUpgrade by remember { mutableStateOf(AppStore.ignoredUpgradeCode) }
     val upgrade = cfg?.update?.takeIf {
         RemoteConfigClient.shouldUpgrade(it.versionCode, BuildConfig.VERSION_CODE) &&
-            it.versionCode != AppStore.ignoredUpgradeCode
+            it.versionCode != ignoredUpgrade
     }
+
+    // 公告「知道了」：响应式记录已读 id（同时持久化），弹窗立即消失
+    var ackedPopupId by remember { mutableStateOf(AppStore.lastPopupId) }
     val popupInfo = cfg?.popup?.takeIf {
-        it.enabled && it.id.isNotEmpty() && it.id != AppStore.lastPopupId
+        it.enabled && it.id.isNotEmpty() && it.id != ackedPopupId
     }
 
     LaunchedEffect(Unit) {
@@ -235,7 +240,10 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
             },
             dismissButton = {
                 if (!u.forceUpdate) {
-                    TextButton(onClick = { RemoteConfigRepository.ackUpgrade(u.versionCode) }) { Text("稍后") }
+                    TextButton(onClick = {
+                        ignoredUpgrade = u.versionCode
+                        RemoteConfigRepository.ackUpgrade(u.versionCode)
+                    }) { Text("稍后") }
                 }
             }
         )
@@ -243,18 +251,16 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
 
     // 远程公告弹窗：enabled + 新 id 才弹；once=true 点过记录不再弹
     popupInfo?.let { p ->
+        fun ack() {
+            if (p.once) AppStore.lastPopupId = p.id
+            ackedPopupId = p.id
+        }
         AlertDialog(
-            onDismissRequest = {
-                if (p.once) AppStore.lastPopupId = p.id
-                popupShownId = p.id
-            },
+            onDismissRequest = { ack() },
             title = { Text(p.title.ifEmpty { "公告" }) },
             text = { Text(p.content) },
             confirmButton = {
-                TextButton(onClick = {
-                    if (p.once) AppStore.lastPopupId = p.id
-                    popupShownId = p.id
-                }) { Text(p.buttonText) }
+                TextButton(onClick = { ack() }) { Text(p.buttonText) }
             }
         )
     }

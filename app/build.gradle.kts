@@ -1,3 +1,5 @@
+import java.time.LocalDate
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +14,11 @@ android {
         applicationId = "com.wenzhan.toolbox"
         minSdk = 31
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.5.2"
+        // 版本号 = 打包当天日期（如 20260926），自动生成免维护：同日重打包同号，跨天必递增。
+        // 远程升级判定：mock 接口 update.versionCode 填「最新包的打包日期」，大于设备上的就弹升级。
+        val d = LocalDate.now()
+        versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
+        versionName = "0.5.3"
     }
 
     buildTypes {

@@ -66,11 +66,11 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
     val cfg = remoteState.config
     val disabled = cfg != null && !cfg.appEnabled
 
-    // 升级「稍后」：响应式记录被忽略的版本号（同时持久化，跨重启生效）
-    var ignoredUpgrade by remember { mutableStateOf(AppStore.ignoredUpgradeCode) }
+    // 升级「稍后」：响应式记录被忽略的版本名（同时持久化，跨重启生效）
+    var ignoredUpgrade by remember { mutableStateOf(AppStore.ignoredUpgradeVersion) }
     val upgrade = cfg?.update?.takeIf {
-        RemoteConfigClient.shouldUpgrade(it.versionCode, BuildConfig.VERSION_CODE) &&
-            it.versionCode != ignoredUpgrade
+        RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME) &&
+            it.versionName.isNotEmpty() && it.versionName != ignoredUpgrade
     }
 
     // 公告「知道了」：响应式记录已读 id（同时持久化），弹窗立即消失
@@ -224,11 +224,11 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         }
     }
 
-    // 远程升级弹窗：远程 versionCode > 本地时提示
+    // 远程升级弹窗：远程 versionName 大于本地时提示
     upgrade?.let { u ->
         val ctx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
-            onDismissRequest = { if (!u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionCode) },
+            onDismissRequest = { if (!u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionName) },
             // 强制升级：返回键/点外部均不可关闭
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = !u.forceUpdate,
@@ -252,15 +252,15 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl))
                             )
                         }
-                        if (u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionCode)
+                        if (u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionName)
                     }) { Text("立即升级") }
                 }
             },
             dismissButton = {
                 if (!u.forceUpdate) {
                     TextButton(onClick = {
-                        ignoredUpgrade = u.versionCode
-                        RemoteConfigRepository.ackUpgrade(u.versionCode)
+                        ignoredUpgrade = u.versionName
+                        RemoteConfigRepository.ackUpgrade(u.versionName)
                     }) { Text("稍后") }
                 }
             }

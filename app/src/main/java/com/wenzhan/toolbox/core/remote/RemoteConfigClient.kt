@@ -17,7 +17,6 @@ object RemoteConfigClient {
     const val READ_TIMEOUT = 20_000
 
     data class UpdateInfo(
-        val versionCode: Int = 0,
         val versionName: String = "",
         val forceUpdate: Boolean = false,
         val downloadUrl: String = "",
@@ -67,7 +66,6 @@ object RemoteConfigClient {
             disabledMessage = o.optString("disabledMessage", ""),
             update = u?.let {
                 UpdateInfo(
-                    versionCode = it.optInt("versionCode", 0),
                     versionName = it.optString("versionName", ""),
                     forceUpdate = it.optBoolean("forceUpdate", false),
                     downloadUrl = it.optString("downloadUrl", ""),
@@ -89,7 +87,17 @@ object RemoteConfigClient {
         null
     }
 
-    /** 升级判定：远程数字版本号大于本地才提示（versionCode 数字比较，不用字符串）。 */
-    fun shouldUpgrade(remoteVersionCode: Int, localVersionCode: Int): Boolean =
-        remoteVersionCode > localVersionCode
+    /** 升级判定：远程版本名大于本地才提示（语义化比较：按 '.' 分段数字比，段数不齐补 0，解析不了的段按 0）。 */
+    fun shouldUpgrade(remoteVersionName: String, localVersionName: String): Boolean {
+        fun segs(v: String) = v.trim().removePrefix("v").removePrefix("V")
+            .split('.').map { s -> s.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val a = segs(remoteVersionName)
+        val b = segs(localVersionName)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
 }

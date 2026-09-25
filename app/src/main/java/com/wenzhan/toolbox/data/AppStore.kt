@@ -28,7 +28,8 @@ object AppStore {
         set(v) = sp.edit().putString("token", v).apply()
 
     var batterySn: String
-        get() = sp.getString("batterySn", "B300DEMO00000A") ?: ""
+        // 默认留空：APK 可能分发，内不预置任何真实编号（空值时首页不请求并提示去设置填写）
+        get() = sp.getString("batterySn", "") ?: ""
         set(v) = sp.edit().putString("batterySn", v).apply()
 
     /** 自动刷新间隔秒数，默认 60（与小程序一致）。 */

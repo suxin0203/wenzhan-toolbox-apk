@@ -13,12 +13,12 @@ import java.io.IOException
 
 /** 模拟车机的行为参数,可注入故障供测试。 */
 data class MockScenario(
-    /** 周边广播的设备列表:两台小牛 + 干扰设备(教程扫描截图里真实出现过的邻居)。 */
+    /** 周边广播的设备列表:两台小牛 + 干扰设备。MAC 一律用虚构地址段,不收录真实设备地址。 */
     val fakeDevices: List<BleDevice> = listOf(
-        BleDevice("54:88:FE:35:82:D6", "NIU Link 82D6", -58),
-        BleDevice("54:88:FE:42:E2:30", "NIU Link+ E230", -88),
-        BleDevice("1C:EA:AC:5B:30:34", "Mijia Scale S400 3034", -85),
-        BleDevice("20:23:08:6D:3E:8E", "midea", -82),
+        BleDevice("02:11:22:33:82:D6", "NIU Link 82D6", -58),
+        BleDevice("02:11:22:33:E2:30", "NIU Link+ E230", -88),
+        BleDevice("02:11:22:33:30:34", "Mijia Scale S400 3034", -85),
+        BleDevice("02:11:22:33:3E:8E", "midea", -82),
     ),
     val scanIntervalMs: Long = 300,
     val connectDelayMs: Long = 400,

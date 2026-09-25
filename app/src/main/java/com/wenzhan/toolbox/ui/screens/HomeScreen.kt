@@ -296,16 +296,19 @@ private fun HomeTopBar() {
     ) {
         Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                AppStore.batterySn,
-                color = Mut,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .background(Color(0x0AFFFFFF), RoundedCornerShape(7.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-            Spacer(Modifier.width(8.dp))
+            // 编号未设置时不显示（新装 APP 不预置任何真实编号）
+            if (AppStore.batterySn.isNotBlank()) {
+                Text(
+                    AppStore.batterySn,
+                    color = Mut,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .background(Color(0x0AFFFFFF), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
                 "↻ 刷新",
                 color = Acc,

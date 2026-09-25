@@ -129,7 +129,7 @@ class MockBleClientTest {
     @Test
     fun 连接中途断开_不会卡在已连接状态() = runTest {
         val client = MockBleClient()
-        val connected = async { client.connect(BleDevice("54:88:FE:35:82:D6", "NIU Link 82D6")) }
+        val connected = async { client.connect(BleDevice("02:11:22:33:82:D6", "NIU Link 82D6")) }
         advanceTimeBy(500) // 连接进行中(CONNECTED→发现服务之间)
         val off = async { client.disconnect() }
         advanceTimeBy(2000)
@@ -142,7 +142,7 @@ class MockBleClientTest {
     fun 运行时注入连接失败旋钮生效() = runTest {
         val client = MockBleClient()
         client.injectConnectFail = true
-        val ok = async { client.connect(BleDevice("54:88:FE:35:82:D6", "NIU Link 82D6")) }
+        val ok = async { client.connect(BleDevice("02:11:22:33:82:D6", "NIU Link 82D6")) }
         advanceTimeBy(2000)
         assertFalse(ok.await())
         assertEquals(BleConnState.DISCONNECTED, client.state.value)
@@ -152,7 +152,7 @@ class MockBleClientTest {
     fun 运行时注入写入失败旋钮生效() = runTest {
         val client = MockBleClient()
         client.injectWriteFail = true
-        val connected = async { client.connect(BleDevice("54:88:FE:35:82:D6", "NIU Link 82D6")) }
+        val connected = async { client.connect(BleDevice("02:11:22:33:82:D6", "NIU Link 82D6")) }
         advanceTimeBy(2000)
         assertTrue(connected.await())
         val w = async { client.write(NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60)) }

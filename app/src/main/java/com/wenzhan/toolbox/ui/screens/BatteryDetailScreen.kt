@@ -73,7 +73,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     // 左：关键信息
                     Column(Modifier.weight(1f)) {
-                        KvRow("编号", AppStore.batterySn)
+                        KvRow("编号", AppStore.batterySn.ifBlank { "--" })
                         KvRow("总电压", BatteryFormat.voltageV(snap.voltage) + " V")
                         KvRow("上报时间", SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(snap.reportTime)))
                     }

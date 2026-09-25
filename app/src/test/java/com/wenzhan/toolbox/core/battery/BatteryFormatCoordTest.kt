@@ -7,10 +7,10 @@ class BatteryFormatCoordTest {
 
     @Test
     fun coord_sixDecimals() {
-        // 用户真机截图的原始全精度坐标 → 6 位小数
+        // 全精度坐标（虚构值，格式与真实上报一致）→ 6 位小数；不收录真实位置
         assertEquals(
-            "103.914448, 30.644413",
-            BatteryFormat.coordText(103.91444764698065, 30.64441267876811)
+            "45.678901, 22.345679",
+            BatteryFormat.coordText(45.67890123456789, 22.345678901234567)
         )
     }
 

@@ -17,16 +17,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,8 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wenzhan.toolbox.BuildConfig
 import com.wenzhan.toolbox.core.battery.BatteryFormat
 import com.wenzhan.toolbox.core.battery.BatteryRepository
+import com.wenzhan.toolbox.core.remote.RemoteConfigClient
+import com.wenzhan.toolbox.core.remote.RemoteConfigRepository
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Bad
@@ -48,8 +56,23 @@ import java.util.concurrent.TimeUnit
 @Composable
 fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
+    val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var popupShownId by remember { mutableStateOf(AppStore.lastPopupId) }
+
+    // 远程配置消费
+    val cfg = remoteState.config
+    val disabled = cfg != null && !cfg.appEnabled
+    val upgrade = cfg?.update?.takeIf {
+        RemoteConfigClient.shouldUpgrade(it.versionCode, BuildConfig.VERSION_CODE) &&
+            it.versionCode != AppStore.ignoredUpgradeCode
+    }
+    val popupInfo = cfg?.popup?.takeIf {
+        it.enabled && it.id.isNotEmpty() && it.id != AppStore.lastPopupId
+    }
 
     LaunchedEffect(Unit) {
+        RemoteConfigRepository.refreshAsync()
         if (BatteryRepository.state.value.snapshot == null &&
             BatteryRepository.state.value.error == null &&
             !BatteryRepository.state.value.expired
@@ -66,6 +89,26 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         ) {
             HomeTopBar()
 
+            if (disabled) {
+                // 远程禁用：整页替换为禁用视图
+                Card(colors = CardDefaults.cardColors(containerColor = Bad.copy(alpha = 0.12f)), shape = RoundedCornerShape(20.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("🚫", fontSize = 40.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Text("软件已被停用", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            cfg?.disabledMessage?.ifBlank { "该版本已停止服务" } ?: "该版本已停止服务",
+                            color = Mut, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Button(onClick = { RemoteConfigRepository.refreshAsync() }) { Text("重试") }
+                    }
+                }
+            } else {
             // 失效或未登录（token 被清/未设置）统一走横幅，提供去设置的入口
             if (state.expired || state.error == "未登录") {
                 ExpiredBanner(onOpenSettings = onOpenSettings)
@@ -159,7 +202,61 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                 Text("详细信息 · 单体电压 / 位置 →")
             }
             Spacer(Modifier.height(16.dp))
+            }
         }
+    }
+
+    // 远程升级弹窗：远程 versionCode > 本地时提示
+    upgrade?.let { u ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        AlertDialog(
+            onDismissRequest = { if (!u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionCode) },
+            title = { Text("发现新版本 ${u.versionName}") },
+            text = {
+                Column {
+                    if (u.updateLog.isNotBlank()) Text(u.updateLog, fontSize = 13.sp, lineHeight = 19.sp)
+                    if (u.downloadUrl.isBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("（下载地址未配置）", fontSize = 11.sp, color = Mut)
+                    }
+                }
+            },
+            confirmButton = {
+                if (u.downloadUrl.isNotBlank()) {
+                    TextButton(onClick = {
+                        runCatching {
+                            ctx.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl))
+                            )
+                        }
+                        if (u.forceUpdate) RemoteConfigRepository.ackUpgrade(u.versionCode)
+                    }) { Text("立即升级") }
+                }
+            },
+            dismissButton = {
+                if (!u.forceUpdate) {
+                    TextButton(onClick = { RemoteConfigRepository.ackUpgrade(u.versionCode) }) { Text("稍后") }
+                }
+            }
+        )
+    }
+
+    // 远程公告弹窗：enabled + 新 id 才弹；once=true 点过记录不再弹
+    popupInfo?.let { p ->
+        AlertDialog(
+            onDismissRequest = {
+                if (p.once) AppStore.lastPopupId = p.id
+                popupShownId = p.id
+            },
+            title = { Text(p.title.ifEmpty { "公告" }) },
+            text = { Text(p.content) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (p.once) AppStore.lastPopupId = p.id
+                    popupShownId = p.id
+                }) { Text(p.buttonText) }
+            }
+        )
     }
 }
 

@@ -79,6 +79,21 @@ object AppStore {
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()
 
+    /** 升级提示被「稍后」忽略的版本号（0=无） */
+    var ignoredUpgradeCode: Int
+        get() = sp.getInt("ignoredUpgradeCode", 0)
+        set(v) = sp.edit().putInt("ignoredUpgradeCode", v).apply()
+
+    /** 远程配置缓存：最后一次拉取成功的原始 JSON（拉取失败时兜底） */
+    var remoteConfigJson: String?
+        get() = sp.getString("remoteConfigJson", null)
+        set(v) = sp.edit().putString("remoteConfigJson", v).apply()
+
+    /** 首页公告弹窗已读 id（popup.once 用） */
+    var lastPopupId: String
+        get() = sp.getString("lastPopupId", "") ?: ""
+        set(v) = sp.edit().putString("lastPopupId", v).apply()
+
     /** 生成历史，JSON 数组字符串：[{pwd,count,time,used}] */
     var lockHistory: String
         get() = sp.getString("lockHistory", "[]") ?: "[]"

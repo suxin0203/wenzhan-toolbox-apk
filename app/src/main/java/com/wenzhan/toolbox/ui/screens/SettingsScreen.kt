@@ -85,9 +85,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var showTokenDialog by remember { mutableStateOf(false) }
     var showSmsDialog by remember { mutableStateOf(false) }
     var configUrlText by remember { mutableStateOf(AppStore.configUrl) }
-    val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
-    val remoteVersionText = remoteState.config?.update?.versionName
-        ?.takeIf { it.isNotEmpty() } ?: "--"
     // 远程配置地址即时保存（写入后下次启动生效）
     LaunchedEffect(configUrlText) {
         kotlinx.coroutines.delay(400)
@@ -266,10 +263,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("当前版本", color = Mut, fontSize = 12.sp)
                     Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Color.White, fontSize = 12.sp)
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("接口最新版本", color = Mut, fontSize = 12.sp)
-                    Text(remoteVersionText, color = Color.White, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("数据来源", color = Mut, fontSize = 12.sp)

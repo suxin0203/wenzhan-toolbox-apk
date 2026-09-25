@@ -9,13 +9,13 @@ import org.junit.Test
 
 /**
  * 教程扩展指令回归测试(2026-09 教程图片,十进制抄录逐字节断言)。
- * 覆盖:一线通其他功能 8 条、485 容量配置 2 条、485 电压+电流码泛化。
+ * 覆盖:串口其他功能 8 条、485 容量配置 2 条、485 电压+电流码泛化。
  */
 class NiuExtraCommandsTest {
 
     private fun dec(dec: List<Int>): ByteArray = dec.map { it.toByte() }.toByteArray()
 
-    // ---- 一线通其他功能(教程第1图) ----
+    // ---- 串口其他功能(教程第1图) ----
 
     @Test
     fun 解限速和报警音_与教程一致() {
@@ -147,7 +147,7 @@ class NiuExtraCommandsTest {
     @Test
     fun describe_其他功能与容量() {
         assertEquals(
-            "一线通·单独解限速",
+            "串口·单独解限速",
             NiuFrameParser.describe(NiuFrames.buildExtra(ExtraCommand.SPEED_ONLY_UNLOCK)),
         )
         assertEquals(

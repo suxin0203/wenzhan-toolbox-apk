@@ -78,6 +78,12 @@ class RealBleClient(context: Context) : BleClient {
     private var connectDone: CompletableDeferred<Boolean>? = null
     private val opGen = AtomicInteger(0)
 
+    // ---- 会话统计(断开时输出摘要,方便导出分析) ----
+    private var statWrites = 0
+    private var statWriteFails = 0
+    private var statNotifies = 0
+    private var connStartMs = 0L
+
     // ---------------- 扫描 ----------------
 
     override fun scan(namePrefix: String?): Flow<BleDevice> = callbackFlow {
@@ -89,6 +95,7 @@ class RealBleClient(context: Context) : BleClient {
             return@callbackFlow
         }
         val seen = HashMap<String, Boolean>()
+        val lastLogged = HashMap<String, Long>() // 同设备日志限流:每 5s 一条,避免广播刷屏
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val name = result.scanRecord?.deviceName ?: result.device.name
@@ -99,7 +106,11 @@ class RealBleClient(context: Context) : BleClient {
                         d.name?.startsWith(namePrefix, ignoreCase = true) == true ||
                         (namePrefix.equals("NIU", ignoreCase = true) && NiuDeviceFilter.isNiuVehicle(d.name))
                     ) {
-                        NiuBleLog.i("SCAN_FOUND", "addr=${d.address} name=$name rssi=${d.rssi}")
+                        val now = System.currentTimeMillis()
+                        if (now - (lastLogged[d.address] ?: 0) >= 5000) {
+                            lastLogged[d.address] = now
+                            NiuBleLog.i("SCAN_FOUND", "addr=${d.address} name=$name rssi=${d.rssi}")
+                        }
                         trySend(d)
                     }
                 }
@@ -111,7 +122,7 @@ class RealBleClient(context: Context) : BleClient {
                 close()
             }
         }
-        NiuBleLog.i("SCAN_START", "prefix=$namePrefix real=1")
+        NiuBleLog.i("SCAN_START", "prefix=$namePrefix btOn=${a.isEnabled}")
         try {
             a.bluetoothLeScanner?.startScan(cb)
         } catch (e: Exception) {
@@ -137,7 +148,15 @@ class RealBleClient(context: Context) : BleClient {
         if (_state.value != BleConnState.DISCONNECTED) return false
         opGen.incrementAndGet()
         _state.value = BleConnState.CONNECTING
-        NiuBleLog.i("CONN_START", "addr=${device.address} name=${device.name}")
+        val bond = runCatching { a.getRemoteDevice(device.address).bondState }.getOrNull()
+        val bondStr = when (bond) {
+            BluetoothDevice.BOND_BONDED -> "已配对"
+            BluetoothDevice.BOND_BONDING -> "配对中"
+            else -> "未配对"
+        }
+        statWrites = 0; statWriteFails = 0; statNotifies = 0
+        connStartMs = System.currentTimeMillis()
+        NiuBleLog.i("CONN_START", "addr=${device.address} name=${device.name} bond=$bondStr")
         val done = CompletableDeferred<Boolean>()
         connectDone = done
         val g = try {
@@ -214,8 +233,10 @@ class RealBleClient(context: Context) : BleClient {
         val ok = withTimeoutOrNull(WRITE_TIMEOUT_MS) { done.await() } ?: false
         if (ok) {
             NiuBleLog.i("WRITE_OK", "${NiuFrameParser.describe(data)} hex=${HexCodec.toHex(data, "")} 耗时${System.currentTimeMillis() - t0}ms")
+            statWrites++
             Result.success(Unit)
         } else {
+            statWriteFails++
             NiuBleLog.e("WRITE_FAIL", "写入超时/失败 hex=${HexCodec.toHex(data, "")}")
             Result.failure(IOException("写入超时,请重试"))
         }
@@ -247,7 +268,10 @@ class RealBleClient(context: Context) : BleClient {
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     val wasActive = _state.value != BleConnState.DISCONNECTED
-                    NiuBleLog.i("DISCONN_OK", "GATT 断开 status=$status")
+                    NiuBleLog.i("DISCONN_OK", "GATT 断开 status=$status 会话统计: " +
+                        "连接时长=${(System.currentTimeMillis() - connStartMs) / 1000}s " +
+                        "写入成功=$statWrites 写入失败=$statWriteFails 收到回包=$statNotifies")
+                    statWrites = 0; statWriteFails = 0; statNotifies = 0
                     _state.value = BleConnState.DISCONNECTED
                     runCatching { g.close() }
                     if (gatt === g) gatt = null
@@ -353,6 +377,7 @@ class RealBleClient(context: Context) : BleClient {
             value: ByteArray,
         ) {
             val hex = HexCodec.toHex(value, "")
+            statNotifies++
             NiuBleLog.i("NOTIFY", "hex=$hex")
             _incoming.tryEmit(value)
         }
@@ -366,6 +391,7 @@ class RealBleClient(context: Context) : BleClient {
             @Suppress("DEPRECATION")
             val value = characteristic.value ?: return
             val hex = HexCodec.toHex(value, "")
+            statNotifies++
             NiuBleLog.i("NOTIFY", "hex=$hex")
             _incoming.tryEmit(value)
         }

@@ -15,7 +15,7 @@ class NiuProtocolTest {
         dec.map { it.toByte() }.toByteArray()
 
     @Test
-    fun 单线串口_48V帧与视频素材一致() {
+    fun 串口_48V帧与视频素材一致() {
         // 截图原文(十进制): 67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 48 31
         val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 48, 31))
         assertArrayEquals(
@@ -25,7 +25,7 @@ class NiuProtocolTest {
     }
 
     @Test
-    fun 单线串口_60V帧与视频素材一致() {
+    fun 串口_60V帧与视频素材一致() {
         val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 60, 31))
         assertArrayEquals(
             expected,
@@ -34,7 +34,7 @@ class NiuProtocolTest {
     }
 
     @Test
-    fun 单线串口_72V帧与视频素材一致() {
+    fun 串口_72V帧与视频素材一致() {
         val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 72, 31))
         assertArrayEquals(
             expected,
@@ -98,7 +98,7 @@ class NiuProtocolTest {
     @Test
     fun describe_输出可读描述() {
         val frame = NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60)
-        assertEquals("单线串口·设置60V", NiuFrameParser.describe(frame))
+        assertEquals("串口·设置60V", NiuFrameParser.describe(frame))
     }
 
     @Test

@@ -12,8 +12,8 @@ android {
         applicationId = "com.wenzhan.toolbox"
         minSdk = 31
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.4.0"
+        versionCode = 11
+        versionName = "0.5.2"
     }
 
     buildTypes {

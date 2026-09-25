@@ -25,9 +25,9 @@ enum class VoltageLevel(
     }
 }
 
-/** 控制器协议族:单线串口车型 / RS485 车型。 */
+/** 控制器协议族:串口车型(新款主流)/ 485 车型(经典原厂)。 */
 enum class NiuProtocolFamily(val label: String) {
-    UART_SINGLE_WIRE("单线串口"),
+    UART_SINGLE_WIRE("串口"),
     RS485("485");
 }
 
@@ -85,7 +85,7 @@ enum class CapacityLevel(val label: String, val intPart: Int, val fracPart: Int)
 }
 
 /**
- * 一线通帧族的其他功能指令(限速/仪表/报警),来源=教程第1图十进制抄录。
+ * 串口(一线通)帧族的其他功能指令(限速/仪表/报警),来源=教程第1图十进制抄录。
  * 均为固定帧,与"设置额定电压"共用帧头结构,仅参数字节不同。
  */
 enum class ExtraCommand(val label: String, val frame: ByteArray) {
@@ -179,7 +179,7 @@ object NiuFrames {
     fun buildCapacity(cap: CapacityLevel): ByteArray =
         CAPACITY_HEAD + byteArrayOf(cap.intPart.toByte(), cap.fracPart.toByte(), RS485_TAIL.toByte())
 
-    /** 一线通其他功能指令帧(固定 20 字节)。 */
+    /** 串口(一线通)其他功能指令帧(固定 20 字节)。 */
     fun buildExtra(cmd: ExtraCommand): ByteArray = cmd.frame
 
     /** 全部已知帧 → 解析结果注册表(解析器与日志描述共用)。 */
@@ -233,7 +233,7 @@ object NiuFrameParser {
         if (frame.size != 20) return "未知帧(${HexCodec.toHex(frame)})"
         return when (val r = parse(frame)) {
             is Result.VoltageFrame -> "${r.family.label}·设置${r.level.volts}V"
-            is Result.Extra -> "一线通·${r.command.label}"
+            is Result.Extra -> "串口·${r.command.label}"
             is Result.Capacity -> "485·配置容量${r.cap.label}"
             null -> "未知帧(${HexCodec.toHex(frame)})"
         }

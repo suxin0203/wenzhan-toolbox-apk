@@ -5,12 +5,19 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.core.app.ActivityCompat
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.toArgb
 import com.wenzhan.toolbox.core.niu.NiuBleLog
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.ui.ToolboxApp
+import com.wenzhan.toolbox.ui.theme.AppTheme
+import com.wenzhan.toolbox.ui.theme.Bg
 import com.wenzhan.toolbox.ui.theme.ToolboxTheme
+import com.wenzhan.toolbox.ui.theme.isDarkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,11 +25,23 @@ class MainActivity : ComponentActivity() {
         AppStore.init(applicationContext)
         RequestLog.init(applicationContext)
         NiuBleLog.init(java.io.File(applicationContext.filesDir, "logs"))
+        // 恢复上次选择的主题模式（默认 system 跟随系统）
+        AppTheme.mode = AppStore.themeMode
         if (Build.VERSION.SDK_INT >= 33) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         setContent {
             ToolboxTheme {
+                // 状态栏随主题联动：底色 + 图标深浅（手动选主题时 XML 的 values-night 不适用，须动态改）
+                val view = LocalView.current
+                val dark = isDarkTheme()
+                val bgColor = Bg
+                SideEffect {
+                    val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
+                    WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark
+                    @Suppress("DEPRECATION")
+                    runCatching { window.statusBarColor = bgColor.toArgb() }
+                }
                 ToolboxApp(activity = this)
             }
         }

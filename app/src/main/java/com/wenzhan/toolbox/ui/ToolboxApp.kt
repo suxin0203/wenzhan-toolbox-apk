@@ -9,13 +9,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Battery5Bar
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -60,9 +62,9 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "home"
     val tabs = listOf(
-        Tab("home", "电池", Icons.Outlined.Battery5Bar),
-        Tab("tools", "工具", Icons.Outlined.Build),
-        Tab("settings", "设置", Icons.Outlined.Settings),
+        Tab("home", "电池", Icons.Outlined.BatteryStd),
+        Tab("tools", "工具", Icons.Outlined.Widgets),
+        Tab("settings", "设置", Icons.Outlined.Tune),
     )
     val isTab = tabs.any { it.route == route }
 
@@ -90,12 +92,19 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            androidx.compose.material3.Icon(
-                                tab.icon,
-                                contentDescription = tab.label,
-                                tint = if (selected) Acc else Dim,
-                                modifier = Modifier.size(22.dp).scale(iconScale)
-                            )
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .background(if (selected) Acc.copy(alpha = 0.14f) else Color.Transparent, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) Acc else Dim,
+                                    modifier = Modifier.size(22.dp).scale(iconScale)
+                                )
+                            }
                             Text(
                                 tab.label,
                                 fontSize = 10.5.sp,

@@ -145,7 +145,7 @@ fun QrToolScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("二维码工具", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+            Text("二维码工具", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         }
         Spacer(Modifier.height(10.dp))
 

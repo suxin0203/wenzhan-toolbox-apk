@@ -3,6 +3,8 @@ package com.wenzhan.toolbox.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,11 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,67 +42,65 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wenzhan.toolbox.core.battery.BatteryRepository
-import com.wenzhan.toolbox.core.remote.RemoteConfigClient
-import com.wenzhan.toolbox.core.remote.RemoteConfigRepository
-import com.wenzhan.toolbox.core.battery.MemberClient
 import com.wenzhan.toolbox.data.AppStore
-import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.service.BatteryMonitorService
 import com.wenzhan.toolbox.service.CapsuleOverlayService
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.AppTheme
 import com.wenzhan.toolbox.ui.theme.Txt
-import com.wenzhan.toolbox.ui.theme.Bad
-import com.wenzhan.toolbox.ui.theme.CardBg
+import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Warn
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
-    var sn by remember { mutableStateOf(AppStore.batterySn) }
-    var intervalText by remember { mutableStateOf(AppStore.intervalSec.toString()) }
-    // SN / 间隔均为自动保存（间隔即时保存，SN 防抖 500ms），无需手动保存按钮
-    var savedHint by remember { mutableStateOf("") }
-    LaunchedEffect(sn) {
-        kotlinx.coroutines.delay(500)
-        if (sn.isNotBlank() && sn != AppStore.batterySn) {
-            AppStore.batterySn = sn
-            savedHint = "电池编号已自动保存"
-        }
-    }
-    LaunchedEffect(savedHint) {
-        if (savedHint.isNotEmpty()) {
-            kotlinx.coroutines.delay(2000)
-            savedHint = ""
-        }
-    }
+    var message by remember { mutableStateOf("") }
+    var showTokenDialog by remember { mutableStateOf(false) }
+    var showSmsDialog by remember { mutableStateOf(false) }
+
     val monitorOn by BatteryMonitorService.running.collectAsStateWithLifecycle()
     val overlayOn by CapsuleOverlayService.running.collectAsStateWithLifecycle()
     var capsuleSize by remember { mutableStateOf(AppStore.capsuleSize) }
     var overlayPermissionHint by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    var showTokenDialog by remember { mutableStateOf(false) }
-    var showSmsDialog by remember { mutableStateOf(false) }
+    var debugOpen by remember { mutableStateOf(false) }
     var configUrlText by remember { mutableStateOf(AppStore.configUrl) }
-    // 远程配置地址即时保存（写入后下次启动生效）
     LaunchedEffect(configUrlText) {
         kotlinx.coroutines.delay(400)
         if (configUrlText != AppStore.configUrl) AppStore.configUrl = configUrlText
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("设置", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
-        Spacer(Modifier.height(12.dp))
+        Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
+        Spacer(Modifier.height(16.dp))
 
-        // 登录（二选一）
-        Text("登录", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
+        // ===== 外观 =====
+        SectionLabel("外观")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("主题", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (key, label) ->
+                        FilterChip(
+                            selected = AppTheme.mode == key,
+                            onClick = {
+                                AppTheme.mode = key
+                                AppStore.themeMode = key
+                            },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        // ===== 账户 =====
+        SectionLabel("账户")
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("登录状态", color = Mut, fontSize = 12.sp)
                     Text(
@@ -108,7 +108,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { showTokenDialog = true },
@@ -119,78 +119,34 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         modifier = Modifier.weight(1f)
                     ) { Text("短信登录") }
                 }
-                Text("失效自动判定：任何接口返回 code 4001 / 3", color = Mut, fontSize = 10.5.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("仅支持智霸锂电；失效自动判定：接口返回 code 4001 / 3", color = Mut, fontSize = 10.5.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        // 电池
-        Text("电池", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(16.dp))
+        // ===== 电池显示（通知 + 悬浮窗合并为一卡）=====
+        SectionLabel("电池显示")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                OutlinedTextField(
-                    value = sn,
-                    onValueChange = { sn = it.trim() },
-                    label = { Text("电池编号 batterySn") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动刷新间隔（秒）", color = Mut, fontSize = 12.sp)
-                OutlinedTextField(
-                    value = intervalText,
-                    onValueChange = { raw ->
-                        intervalText = raw.filter(Char::isDigit).take(4)
-                        intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
-                        savedHint = "刷新间隔已自动保存（${AppStore.intervalSec} 秒）"
-                    },
-                        modifier = Modifier.width(110.dp),
-                        singleLine = true,
-                        trailingIcon = { Text("秒", fontSize = 11.sp, color = Mut) }
-                    )
-                }
-                Text("修改后自动保存；默认 60 秒（与小程序一致）；息屏后自动降为 5 分钟", color = Mut, fontSize = 10.5.sp)
-                Spacer(Modifier.height(10.dp))
-                Button(onClick = { BatteryRepository.refresh() }, modifier = Modifier.fillMaxWidth()) { Text("立即刷新") }
-                if (savedHint.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("✓ " + savedHint, color = Acc, fontSize = 11.sp)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        // 后台监控
-        Text("后台监控", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 11.sp)
-                }
-                Switch(checked = monitorOn, onCheckedChange = { on ->
-                    if (on) {
-                        BatteryMonitorService.start(context)
-                        message = "监控已开启"
-                    } else {
-                        BatteryMonitorService.stop(context)
-                        message = "监控已关闭"
-                    }
-                })
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        // 悬浮胶囊
-        Text("悬浮胶囊", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(16.dp).animateContentSize(tween(220))) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("悬浮窗显示", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 11.sp)
+                    }
+                    Switch(checked = monitorOn, onCheckedChange = { on ->
+                        if (on) {
+                            BatteryMonitorService.start(context)
+                            message = "监控已开启"
+                        } else {
+                            BatteryMonitorService.stop(context)
+                            message = "监控已关闭"
+                        }
+                    })
+                }
+                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Line)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("悬浮胶囊", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                         Text("悬浮在所有界面上，可拖动", color = Mut, fontSize = 11.sp)
                     }
                     Switch(checked = overlayOn, onCheckedChange = { on ->
@@ -202,21 +158,23 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         }
                     })
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("胶囊大小", color = Mut, fontSize = 12.sp)
-                    Row {
-                        listOf("s" to "小", "m" to "标准", "l" to "大").forEach { (key, label) ->
-                            FilterChip(
-                                selected = capsuleSize == key,
-                                onClick = {
-                                    capsuleSize = key
-                                    AppStore.capsuleSize = key
-                                    if (CapsuleOverlayService.running.value) CapsuleOverlayService.start(context) // 重启应用档位
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
+                if (overlayOn) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("胶囊大小", color = Mut, fontSize = 12.sp)
+                        Row {
+                            listOf("s" to "小", "m" to "标准", "l" to "大").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = capsuleSize == key,
+                                    onClick = {
+                                        capsuleSize = key
+                                        AppStore.capsuleSize = key
+                                        if (CapsuleOverlayService.running.value) CapsuleOverlayService.start(context) // 重启应用档位
+                                    },
+                                    label = { Text(label) },
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -235,18 +193,44 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        Spacer(Modifier.height(12.dp))
-        // 排查工具
-        Text("排查工具", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(Modifier.fillMaxWidth().clickable { onOpenLogs() }, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 11.sp)
+        Spacer(Modifier.height(16.dp))
+        // ===== 排查工具 =====
+        SectionLabel("排查工具")
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpenLogs() }.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 11.sp)
+                    }
+                    Text("›", color = Mut, fontSize = 16.sp)
                 }
-                Text("›", color = Mut, fontSize = 16.sp)
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Line)
+                Row(
+                    Modifier.fillMaxWidth().clickable { debugOpen = !debugOpen }.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("开发者选项", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("远程配置地址覆盖（仅排查用）", color = Mut, fontSize = 11.sp)
+                    }
+                    Text(if (debugOpen) "▴" else "▾", color = Mut, fontSize = 12.sp)
+                }
+                if (debugOpen) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = configUrlText,
+                            onValueChange = { configUrlText = it.trim() },
+                            label = { Text("配置地址，留空用默认") },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = Txt),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
 
@@ -255,12 +239,11 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             Text(message, color = Acc, fontSize = 11.5.sp)
         }
 
-        Spacer(Modifier.height(12.dp))
-        // 关于
-        Text("关于", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(16.dp))
+        // ===== 关于 =====
+        SectionLabel("关于")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("当前版本", color = Mut, fontSize = 12.sp)
                     Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 12.sp)
@@ -271,7 +254,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 }
                 Text(
                     "个人自用工具。门锁密码离线生成；请勿泄露 token 与管理员密码。",
-                    color = Color(0xFF5C6575), fontSize = 10.5.sp, lineHeight = 15.sp,
+                    color = Mut, fontSize = 10.5.sp, lineHeight = 15.sp,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -293,4 +276,10 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             }
         )
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(8.dp))
 }

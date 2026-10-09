@@ -90,7 +90,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("门锁密码", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+            Text("门锁密码", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -101,7 +101,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                     Text("下一序号 $nextIndex", color = Warn, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(shownPwd, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Txt, letterSpacing = 4.sp)
+                Text(shownPwd, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Txt, letterSpacing = 4.sp)
                 if (copiedLeft > 0) {
                     Spacer(Modifier.height(6.dp))
                     Text("已复制 · ${copiedLeft}s 后自动清除", color = Warn, fontSize = 11.5.sp)

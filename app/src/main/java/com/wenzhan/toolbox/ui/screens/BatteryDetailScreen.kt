@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,13 +54,30 @@ import java.util.Locale
 fun BatteryDetailScreen(onBack: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
+    // 电池设置（从设置页迁入：编号 + 刷新间隔，就地编辑就地生效）
+    var sn by remember { mutableStateOf(AppStore.batterySn) }
+    var intervalText by remember { mutableStateOf(AppStore.intervalSec.toString()) }
+    var savedHint by remember { mutableStateOf("") }
+    LaunchedEffect(sn) {
+        kotlinx.coroutines.delay(500)
+        if (sn.isNotBlank() && sn != AppStore.batterySn) {
+            AppStore.batterySn = sn
+            savedHint = "电池编号已自动保存"
+        }
+    }
+    LaunchedEffect(savedHint) {
+        if (savedHint.isNotEmpty()) {
+            kotlinx.coroutines.delay(2000)
+            savedHint = ""
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+            Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -81,7 +103,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     // 右：百分比尽可能大（最主要的指标）
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = Txt, lineHeight = 50.sp)
+                        Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Txt, lineHeight = 50.sp)
                         Text("%", fontSize = 20.sp, color = Acc, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp))
                     }
                 }
@@ -160,6 +182,43 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                                 .padding(start = 8.dp)
                         )
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Spacer(Modifier.height(16.dp))
+        Text("电池设置", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                OutlinedTextField(
+                    value = sn,
+                    onValueChange = { sn = it.trim() },
+                    label = { Text("电池编号 batterySn") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("自动刷新间隔", color = Mut, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = intervalText,
+                        onValueChange = { raw ->
+                            intervalText = raw.filter(Char::isDigit).take(4)
+                            intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
+                            savedHint = "刷新间隔已自动保存（${AppStore.intervalSec} 秒）"
+                        },
+                        modifier = Modifier.width(110.dp),
+                        singleLine = true,
+                        trailingIcon = { Text("秒", fontSize = 11.sp, color = Mut) }
+                    )
+                }
+                Text("修改后自动保存；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 10.5.sp)
+                if (savedHint.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("✓ " + savedHint, color = Acc, fontSize = 11.sp)
                 }
             }
         }

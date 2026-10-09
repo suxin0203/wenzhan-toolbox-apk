@@ -55,7 +55,7 @@ fun LogsScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("请求日志", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+            Text("请求日志", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
             Spacer(Modifier.weight(1f))
             Text(
                 "导出",

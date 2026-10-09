@@ -76,6 +76,11 @@ object AppStore {
         }
 
     /** 悬浮胶囊大小：s / m / l */
+    /** 主题模式：system=跟随系统 light=浅色 dark=深色 */
+    var themeMode: String
+        get() = sp.getString("themeMode", "system") ?: "system"
+        set(v) { sp.edit().putString("themeMode", v).commit() }
+
     var capsuleSize: String
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()

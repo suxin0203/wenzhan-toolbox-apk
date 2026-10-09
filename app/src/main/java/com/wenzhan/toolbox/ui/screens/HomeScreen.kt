@@ -131,7 +131,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     ) {
                         Text("🚫", fontSize = 40.sp)
                         Spacer(Modifier.height(10.dp))
-                        Text("软件已被停用", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+                        Text("软件已被停用", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             cfg?.disabledMessage?.ifBlank { "该版本已停止服务" } ?: "该版本已停止服务",
@@ -158,7 +158,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             if (notLoggedIn) "登录后查看电池数据" else "请填写电池编号",
-                            fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -170,7 +170,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = onOpenSettings) {
+                        Button(onClick = if (notLoggedIn) onOpenSettings else onOpenDetail) {
                             Text(if (notLoggedIn) "去登录" else "去填写编号")
                         }
                     }
@@ -194,7 +194,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     }
                     if (snap == null) {
                         // 首次无数据：骨架占位
-                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
+                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.Bold, color = Dim)
                         Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                             Box(Modifier.height(7.dp).width(7.dp).background(Mut, CircleShape))
@@ -210,7 +210,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                         Text(
                             "$pct%",
                             fontSize = 96.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = pctColor,
                             modifier = Modifier.padding(top = 6.dp)
                         )
@@ -349,7 +349,7 @@ private fun HomeTopBar() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 编号未设置时不显示（新装 APP 不预置任何真实编号）
             if (AppStore.batterySn.isNotBlank()) {

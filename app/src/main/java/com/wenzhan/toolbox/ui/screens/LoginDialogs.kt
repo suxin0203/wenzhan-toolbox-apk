@@ -207,6 +207,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                             AppStore.token = r.token
                             AppStore.loginMobile = mobile
                             RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
+                            BatteryRepository.refresh()
                             onLoginSuccess()
                         } else {
                             status = "登录失败：${r.message ?: "未知错误"}"

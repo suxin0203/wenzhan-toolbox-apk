@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +35,18 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Card(
-                Modifier.weight(1f).height(128.dp).clickable { onOpenLock() },
+                Modifier.weight(1f).height(128.dp).clickable { onOpenNiu() },
                 colors = CardDefaults.cardColors(containerColor = CardBg),
                 shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, Color(0x33F0B04D)),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("▣", fontSize = 22.sp, color = Color(0xFF7A8CFF))
+                    Text("⚡", fontSize = 22.sp, color = Color(0xFFF0B04D))
                     Spacer(Modifier.height(6.dp))
-                    Text("门锁临时密码", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("小牛调压", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${AppStore.lockName} · 下一序号 ${AppStore.nextIndex}\n离线可用",
+                        "蓝牙连车机\n48 / 60 / 72V 切换",
                         fontSize = 11.sp,
                         color = Mut,
                         lineHeight = 16.sp,
@@ -71,18 +71,17 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Card(
-                Modifier.weight(1f).height(128.dp).clickable { onOpenNiu() },
+                Modifier.weight(1f).height(128.dp).clickable { onOpenLock() },
                 colors = CardDefaults.cardColors(containerColor = CardBg),
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color(0x33F0B04D)),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("⚡", fontSize = 22.sp, color = Color(0xFFF0B04D))
+                    Text("▣", fontSize = 22.sp, color = Color(0xFF7A8CFF))
                     Spacer(Modifier.height(6.dp))
-                    Text("小牛调压", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("门锁临时密码", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "蓝牙连车机\n48 / 60 / 72V 切换",
+                        "${AppStore.lockName} · 下一序号 ${AppStore.nextIndex}\n离线可用",
                         fontSize = 11.sp,
                         color = Mut,
                         lineHeight = 16.sp,

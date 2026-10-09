@@ -24,6 +24,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,7 +131,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     ) {
                         Text("🚫", fontSize = 40.sp)
                         Spacer(Modifier.height(10.dp))
-                        Text("软件已被停用", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text("软件已被停用", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             cfg?.disabledMessage?.ifBlank { "该版本已停止服务" } ?: "该版本已停止服务",
@@ -155,7 +158,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             if (notLoggedIn) "登录后查看电池数据" else "请填写电池编号",
-                            fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White
+                            fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -211,9 +214,15 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                             color = pctColor,
                             modifier = Modifier.padding(top = 6.dp)
                         )
+                        // 谷歌风格：电量进度平滑过渡
+                        val animatedPct by animateFloatAsState(
+                            targetValue = pct.coerceIn(0, 100) / 100f,
+                            animationSpec = tween(700, easing = FastOutSlowInEasing),
+                            label = "batteryPct",
+                        )
                         Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp))) {
                             Box(
-                                Modifier.fillMaxWidth(pct.coerceIn(0, 100) / 100f).height(10.dp)
+                                Modifier.fillMaxWidth(animatedPct).height(10.dp)
                                     .background(pctColor, RoundedCornerShape(5.dp))
                             )
                         }
@@ -340,7 +349,7 @@ private fun HomeTopBar() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 编号未设置时不显示（新装 APP 不预置任何真实编号）
             if (AppStore.batterySn.isNotBlank()) {
@@ -409,7 +418,7 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.height(7.dp).width(7.dp).background(color, CircleShape))
-        Text("  $main", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("  $main", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt)
         if (sub.isNotEmpty()) Text("   $sub", fontSize = 11.sp, color = Mut)
     }
 }

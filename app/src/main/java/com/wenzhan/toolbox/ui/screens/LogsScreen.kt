@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Mut
 
 @Composable
@@ -52,9 +53,9 @@ fun LogsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("请求日志", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("请求日志", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
             Spacer(Modifier.weight(1f))
             Text(
                 "导出",

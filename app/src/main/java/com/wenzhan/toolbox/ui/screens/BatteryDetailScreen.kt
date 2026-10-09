@@ -36,6 +36,7 @@ import com.wenzhan.toolbox.core.battery.BatteryFormat
 import com.wenzhan.toolbox.core.battery.BatteryRepository
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Mut
@@ -52,9 +53,9 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -80,7 +81,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     // 右：百分比尽可能大（最主要的指标）
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 50.sp)
+                        Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = Txt, lineHeight = 50.sp)
                         Text("%", fontSize = 20.sp, color = Acc, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp))
                     }
                 }
@@ -146,7 +147,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(coordText, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(coordText, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
                             "复制",
                             color = Acc, fontSize = 12.sp, fontWeight = FontWeight.Bold,
@@ -172,7 +173,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
 private fun KvRow(k: String, v: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(k, color = Mut, fontSize = 11.5.sp)
-        Text(v, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(v, color = Txt, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -180,7 +181,7 @@ private fun KvRow(k: String, v: String) {
 private fun ParamCell(modifier: Modifier, value: String, label: String, unit: String = "") {
     OutlinedCard(modifier, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White); Text(unit, fontSize = 10.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
+            Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt); Text(unit, fontSize = 10.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
             Text(label, fontSize = 10.sp, color = Mut)
         }
     }

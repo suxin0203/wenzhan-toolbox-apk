@@ -47,6 +47,7 @@ import com.wenzhan.toolbox.core.lock.LockAlgo
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Mut
@@ -87,9 +88,9 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("门锁密码", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("门锁密码", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -100,7 +101,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                     Text("下一序号 $nextIndex", color = Warn, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(shownPwd, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = 4.sp)
+                Text(shownPwd, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Txt, letterSpacing = 4.sp)
                 if (copiedLeft > 0) {
                     Spacer(Modifier.height(6.dp))
                     Text("已复制 · ${copiedLeft}s 后自动清除", color = Warn, fontSize = 11.5.sp)
@@ -198,7 +199,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                     val item = arr.getJSONObject(i)
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text(item.optString("pwd", ""), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White)
+                            Text(item.optString("pwd", ""), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Txt)
                             Text(
                                 "count ${item.optInt("count")} · ${item.optString("time")}",
                                 fontSize = 10.5.sp, color = Mut

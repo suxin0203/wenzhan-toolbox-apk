@@ -48,6 +48,7 @@ import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.service.BatteryMonitorService
 import com.wenzhan.toolbox.service.CapsuleOverlayService
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Mut
@@ -92,7 +93,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("设置", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text("设置", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         Spacer(Modifier.height(12.dp))
 
         // 登录（二选一）
@@ -166,7 +167,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 11.sp)
                 }
                 Switch(checked = monitorOn, onCheckedChange = { on ->
@@ -189,7 +190,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("悬浮窗显示", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("悬浮窗显示", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                         Text("悬浮在所有界面上，可拖动", color = Mut, fontSize = 11.sp)
                     }
                     Switch(checked = overlayOn, onCheckedChange = { on ->
@@ -242,7 +243,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         OutlinedCard(Modifier.fillMaxWidth().clickable { onOpenLogs() }, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 11.sp)
                 }
                 Text("›", color = Mut, fontSize = 16.sp)
@@ -262,11 +263,11 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("当前版本", color = Mut, fontSize = 12.sp)
-                    Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Color.White, fontSize = 12.sp)
+                    Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("数据来源", color = Mut, fontSize = 12.sp)
-                    Text("智霸锂电官方接口（只读）", color = Color.White, fontSize = 12.sp)
+                    Text("智霸锂电官方接口（只读）", color = Txt, fontSize = 12.sp)
                 }
                 Text(
                     "个人自用工具。门锁密码离线生成；请勿泄露 token 与管理员密码。",

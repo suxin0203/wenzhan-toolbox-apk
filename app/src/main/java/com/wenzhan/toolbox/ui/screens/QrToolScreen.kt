@@ -53,6 +53,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.wenzhan.toolbox.core.qr.QrTool
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.CardBg2
@@ -142,9 +143,9 @@ fun QrToolScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = UiColor.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
             }
-            Text("二维码工具", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = UiColor.White)
+            Text("二维码工具", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         }
         Spacer(Modifier.height(10.dp))
 
@@ -222,7 +223,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                                     modifier = Modifier.clickable { copyText(result) })
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(result, fontSize = 13.sp, color = UiColor.White, lineHeight = 19.sp)
+                            Text(result, fontSize = 13.sp, color = Txt, lineHeight = 19.sp)
                         }
                     }
                 }

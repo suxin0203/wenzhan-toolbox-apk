@@ -3,6 +3,8 @@ package com.wenzhan.toolbox.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -466,7 +468,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(16.dp),
         ) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (label, color) = when (connState) {
                         BleConnState.SERVICE_DISCOVERED -> "服务就绪" to Acc
@@ -566,7 +568,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(16.dp),
         ) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
                 Text("② 选择方案并发送", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -673,7 +675,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(16.dp),
         ) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
                 Row(
                     Modifier.fillMaxWidth().clickable { moreOpen = !moreOpen },
                     verticalAlignment = Alignment.CenterVertically,

@@ -1,10 +1,13 @@
 package com.wenzhan.toolbox.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Battery5Bar
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,14 +76,17 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 ) {
                     tabs.forEach { tab ->
                         val selected = route == tab.route
+                        // 谷歌风格：选中图标 spring 弹跳缩放
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.15f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "tabScale",
+                        )
                         Column(
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { nav.navigate(tab.route) { launchSingleTop = true; popUpTo("home") { saveState = true } } },
+                                .clickable { nav.navigate(tab.route) { launchSingleTop = true; popUpTo("home") { saveState = true } } },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -87,7 +94,7 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                                 tab.icon,
                                 contentDescription = tab.label,
                                 tint = if (selected) Acc else Dim,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(22.dp).scale(iconScale)
                             )
                             Text(
                                 tab.label,
@@ -101,18 +108,21 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             }
         }
     ) { pad ->
+        val tabRoutes = tabs.map { it.route }.toSet()
         NavHost(
             nav,
             startDestination = "home",
             modifier = Modifier.padding(pad),
-            // 轻量过渡：短淡入 + 轻微上滑，避免默认 700ms 渐显的拖沓感
+            // 谷歌 Material shared-axis 风格：tab 间淡切；进子页横向滑入，返回反向滑出
             enterTransition = {
-                fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 20 }
+                if (targetState.destination.route in tabRoutes) fadeIn(tween(200))
+                else fadeIn(tween(240)) + slideInHorizontally(tween(280)) { it / 5 }
             },
             exitTransition = { fadeOut(tween(140)) },
-            popEnterTransition = { fadeIn(tween(180)) },
+            popEnterTransition = { fadeIn(tween(200)) },
             popExitTransition = {
-                fadeOut(tween(140)) + slideOutVertically(tween(220)) { it / 20 }
+                if (initialState.destination.route in tabRoutes) fadeOut(tween(140))
+                else fadeOut(tween(240)) + slideOutHorizontally(tween(280)) { it / 5 }
             },
         ) {
             composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }, onOpenSettings = { nav.navigate("settings") }) }

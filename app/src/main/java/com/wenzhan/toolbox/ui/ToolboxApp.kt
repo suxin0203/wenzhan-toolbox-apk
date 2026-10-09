@@ -134,7 +134,7 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 else fadeOut(tween(240)) + slideOutHorizontally(tween(280)) { it / 5 }
             },
         ) {
-            composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }, onOpenSettings = { nav.navigate("settings") }) }
+            composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }) }
             composable("tools") { ToolsScreen(onOpenLock = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }

@@ -63,7 +63,7 @@ private var sessionUpgradeShown = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
+fun HomeScreen(onOpenDetail: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -92,6 +92,9 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
     var ackedPopupId by remember { mutableStateOf(AppStore.lastPopupId) }
     // 当前显示的公告弹窗：与「是否该弹」判定解耦，点按钮/点外部才关闭
     var activePopup by remember { mutableStateOf<RemoteConfigClient.PopupInfo?>(null) }
+    // 未登录就地弹登录框（不再跳设置页）
+    var showSmsLogin by remember { mutableStateOf(false) }
+    var showTokenLogin by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         RemoteConfigRepository.refreshAsync()
@@ -157,7 +160,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                         Text("🔋", fontSize = 44.sp)
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if (notLoggedIn) "登录后查看电池数据" else "请填写电池编号",
+                            if (notLoggedIn) "登录电池账户" else "请填写电池编号",
                             fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt
                         )
                         Spacer(Modifier.height(8.dp))
@@ -170,8 +173,8 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = if (notLoggedIn) onOpenSettings else onOpenDetail) {
-                            Text(if (notLoggedIn) "去登录" else "去填写编号")
+                        Button(onClick = { if (notLoggedIn) showSmsLogin = true else onOpenDetail() }) {
+                            Text(if (notLoggedIn) "短信登录" else "去填写编号")
                         }
                     }
                 }
@@ -319,6 +322,20 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     TextButton(onClick = { close() }) { Text("稍后") }
                 }
             }
+        )
+    }
+
+    if (showSmsLogin) {
+        SmsLoginDialog(
+            onDismiss = { showSmsLogin = false },
+            onLoginSuccess = { showSmsLogin = false },
+            onSwitchToToken = { showSmsLogin = false; showTokenLogin = true },
+        )
+    }
+    if (showTokenLogin) {
+        TokenLoginDialog(
+            onDismiss = { showTokenLogin = false },
+            onSwitchToSms = { showTokenLogin = false; showSmsLogin = true },
         )
     }
 

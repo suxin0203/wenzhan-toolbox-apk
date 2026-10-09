@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wenzhan.toolbox.core.battery.BatteryRepository
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.service.BatteryMonitorService
 import com.wenzhan.toolbox.service.CapsuleOverlayService
@@ -60,8 +59,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     val context = LocalContext.current
     var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
     var message by remember { mutableStateOf("") }
-    var showTokenDialog by remember { mutableStateOf(false) }
-    var showSmsDialog by remember { mutableStateOf(false) }
 
     val monitorOn by BatteryMonitorService.running.collectAsStateWithLifecycle()
     val overlayOn by CapsuleOverlayService.running.collectAsStateWithLifecycle()
@@ -118,12 +115,8 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { showSmsDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("短信登录") }
-                Text("仅支持智霸锂电；失效自动判定：接口返回 code 4001 / 3", color = Mut, fontSize = 10.5.sp, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("登录/掉线重登在首页操作；仅支持智霸锂电，失效自动判定 code 4001 / 3", color = Mut, fontSize = 10.5.sp)
             }
         }
 
@@ -266,24 +259,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         Spacer(Modifier.height(20.dp))
     }
 
-    if (showTokenDialog) {
-        TokenLoginDialog(
-            onDismiss = { showTokenDialog = false; message = "" },
-            onSwitchToSms = { showTokenDialog = false; showSmsDialog = true },
-        )
-    }
-    if (showSmsDialog) {
-        SmsLoginDialog(
-            onDismiss = { showSmsDialog = false; message = "" },
-            onLoginSuccess = {
-                showSmsDialog = false
-                tokenSet = true
-                message = "短信登录成功，已刷新数据"
-                BatteryRepository.refresh()
-            },
-            onSwitchToToken = { showSmsDialog = false; showTokenDialog = true },
-        )
-    }
 }
 
 @Composable

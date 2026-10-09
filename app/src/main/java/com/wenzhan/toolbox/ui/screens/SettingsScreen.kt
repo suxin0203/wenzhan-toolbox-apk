@@ -109,7 +109,12 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("登录状态", color = Mut, fontSize = 12.sp)
                     Text(
-                        if (tokenSet) "已登录 · ${AppStore.token.take(8)}…" else "未登录",
+                        if (tokenSet) {
+                            val m = AppStore.loginMobile
+                            // 与小程序同款脱敏：前3 + **** + 后4
+                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
+                            else "已登录 · ${AppStore.token.take(8)}…"
+                        } else "未登录",
                         color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                 }

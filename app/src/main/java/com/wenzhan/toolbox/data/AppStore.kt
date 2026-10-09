@@ -76,6 +76,11 @@ object AppStore {
         }
 
     /** 悬浮胶囊大小：s / m / l */
+    /** 登录手机号（短信登录自动存；token 登录可选填），设置页脱敏展示用 */
+    var loginMobile: String
+        get() = sp.getString("loginMobile", "") ?: ""
+        set(v) = sp.edit().putString("loginMobile", v).apply()
+
     /** 主题模式：system=跟随系统 light=浅色 dark=深色 */
     var themeMode: String
         get() = sp.getString("themeMode", "system") ?: "system"

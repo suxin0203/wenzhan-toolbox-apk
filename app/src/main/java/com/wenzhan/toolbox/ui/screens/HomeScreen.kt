@@ -413,7 +413,16 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
     val charging = !currentA.isNaN() && currentA > 0
     val (main, sub, color) = when {
         pct < 20 -> Triple("低电量 · 建议先充电", "约可骑 ${(pct * 71) / 100} km", Warn)
-        charging -> Triple("充电中", "预计 ${snap.estimateFull} 分钟充满", Acc)
+        charging -> {
+            // 充电信息：电流(官方换算) + 功率(电压×电流推导,chargePower 原始单位未确认不直接用)
+            val volt = BatteryFormat.voltageV(snap.voltage).toDoubleOrNull()
+            val watts = if (volt != null) (volt * currentA).toInt() else null
+            Triple(
+                "充电中" + if (watts != null) " · ${currentA}A · 约${watts}W" else " · ${currentA}A",
+                "预计 ${snap.estimateFull} 分钟充满",
+                Acc
+            )
+        }
         else -> Triple("静置中", "", Acc)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -99,7 +99,10 @@ class BatteryMonitorService : Service() {
         state.loading && state.snapshot == null -> Pair("电池 --%", "刷新中…")
         state.snapshot != null -> {
             val s = state.snapshot
-            Pair("电池 ${s.volume}%", "${BatteryFormat.tempC(s.temp)}°C · 压差 ${s.diffMv}mV")
+            val currentA = BatteryFormat.currentANum(s.current)
+            val charging = !currentA.isNaN() && currentA > 0
+            if (charging) Pair("电池 ${s.volume}% 充电中", "${currentA}A · ${BatteryFormat.tempC(s.temp)}°C · 压差 ${s.diffMv}mV")
+            else Pair("电池 ${s.volume}%", "${BatteryFormat.tempC(s.temp)}°C · 压差 ${s.diffMv}mV")
         }
         else -> Pair("电池 --%", "已启动")
     }

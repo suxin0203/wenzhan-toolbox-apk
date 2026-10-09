@@ -63,6 +63,7 @@ private fun ZhibaOnlyNotice() {
 @Composable
 fun TokenLoginDialog(onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(AppStore.token) }
+    var mobile by remember { mutableStateOf(AppStore.loginMobile) }
     var msg by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -82,6 +83,15 @@ fun TokenLoginDialog(onDismiss: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = mobile,
+                    onValueChange = { mobile = it.filter(Char::isDigit).take(11) },
+                    label = { Text("手机号（可选，用于显示）") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (msg.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(msg, color = Bad, fontSize = 11.5.sp)
@@ -95,6 +105,7 @@ fun TokenLoginDialog(onDismiss: () -> Unit) {
                     return@TextButton
                 }
                 AppStore.token = text
+                if (mobile.length == 11) AppStore.loginMobile = mobile
                 RequestLog.entry("token 保存 ${text.take(8)}…")
                 BatteryRepository.refresh()
                 onDismiss()
@@ -176,6 +187,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit) {
                         busy = false
                         if (r.success && r.token != null) {
                             AppStore.token = r.token
+                            AppStore.loginMobile = mobile
                             RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
                             onLoginSuccess()
                         } else {

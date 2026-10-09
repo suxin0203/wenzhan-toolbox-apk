@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,17 +55,10 @@ import java.util.Locale
 fun BatteryDetailScreen(onBack: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
-    // 电池设置（从设置页迁入：编号 + 刷新间隔，就地编辑就地生效）
+    // 电池设置（从设置页迁入：编号 + 刷新间隔，手动点保存生效，避免误触改错）
     var sn by remember { mutableStateOf(AppStore.batterySn) }
     var intervalText by remember { mutableStateOf(AppStore.intervalSec.toString()) }
     var savedHint by remember { mutableStateOf("") }
-    LaunchedEffect(sn) {
-        kotlinx.coroutines.delay(500)
-        if (sn.isNotBlank() && sn != AppStore.batterySn) {
-            AppStore.batterySn = sn
-            savedHint = "电池编号已自动保存"
-        }
-    }
     LaunchedEffect(savedHint) {
         if (savedHint.isNotEmpty()) {
             kotlinx.coroutines.delay(2000)
@@ -210,19 +204,27 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         value = intervalText,
                         onValueChange = { raw ->
                             intervalText = raw.filter(Char::isDigit).take(4)
-                            intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
-                            savedHint = "刷新间隔已自动保存（${AppStore.intervalSec} 秒）"
                         },
                         modifier = Modifier.width(110.dp),
                         singleLine = true,
                         trailingIcon = { Text("秒", fontSize = 11.sp, color = Mut) }
                     )
                 }
-                Text("修改后自动保存；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 10.5.sp)
+                Text("点保存后生效；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 10.5.sp)
                 if (savedHint.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text("✓ " + savedHint, color = Acc, fontSize = 11.sp)
                 }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        if (sn.isNotBlank()) AppStore.batterySn = sn.trim()
+                        intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
+                        savedHint = "已保存"
+                        com.wenzhan.toolbox.core.battery.BatteryRepository.refresh()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("保存") }
             }
         }
 

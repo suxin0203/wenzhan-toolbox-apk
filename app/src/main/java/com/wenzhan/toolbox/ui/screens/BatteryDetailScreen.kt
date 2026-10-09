@@ -82,9 +82,10 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         if (snap == null) {
-            Text("暂无数据，请先在首页刷新", color = Mut, modifier = Modifier.padding(8.dp))
-            return@Column
+            Text("暂无数据，请先在首页刷新；或在下方电池设置里确认编号后刷新", color = Mut, modifier = Modifier.padding(8.dp))
         }
+
+        if (snap != null) {
 
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
@@ -187,6 +188,8 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(10.dp))
+
+        }
 
         Spacer(Modifier.height(16.dp))
         Text("电池设置", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)

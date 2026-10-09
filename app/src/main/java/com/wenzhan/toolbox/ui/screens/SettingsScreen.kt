@@ -21,6 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -81,15 +84,17 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Text("主题", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (key, label) ->
-                        FilterChip(
+                        SegmentedButton(
                             selected = AppTheme.mode == key,
                             onClick = {
                                 AppTheme.mode = key
                                 AppStore.themeMode = key
                             },
-                            label = { Text(label) },
+                            shape = SegmentedButtonDefaults.itemShape(index = listOf("system","light","dark").indexOf(key), count = 3),
+                            label = { Text(label, fontSize = 12.sp) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

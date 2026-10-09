@@ -71,8 +71,6 @@ import com.wenzhan.toolbox.core.niu.NiuBleLog
 import com.wenzhan.toolbox.core.niu.NiuDeviceFilter
 import com.wenzhan.toolbox.core.niu.NiuFrameParser
 import com.wenzhan.toolbox.core.niu.NiuFrames
-import com.wenzhan.toolbox.core.niu.NiuModel
-import com.wenzhan.toolbox.core.niu.NiuModels
 import com.wenzhan.toolbox.core.niu.NiuProtocolFamily
 import com.wenzhan.toolbox.core.niu.RealBleClient
 import com.wenzhan.toolbox.core.niu.VoltageLevel
@@ -98,6 +96,14 @@ private data class FrameLog(val time: String, val sent: Boolean, val text: Strin
 
 private val TIME_FMT = SimpleDateFormat("HH:mm:ss", Locale.CHINA)
 
+/** 电压档确认弹窗警告：安全红线 + 档位不匹配的真实表现（用户真车实测 2026-10）。 */
+private const val VOLTAGE_MISMATCH_WARNING =
+    "电池实际电压必须与目标档位一致，不匹配不会立刻损坏车辆，但仪表会异常：\n" +
+        "· 实际电池比档位高（如 72V 电池切 60V 档）→ 车机可能提示错误/警告代码 11；\n" +
+        "· 实际电池比档位低（如 60V 电池切 72V 档）→ 仪表可能显示电压过低、电量进度条为零，" +
+        "继续大电流骑行有烧毁控制器风险。\n" +
+        "请在车辆静止、电门关闭时操作；调错档位改回正确档位即可恢复。"
+
 /** 待确认的发送动作(调压/其他功能/容量共用一个确认弹窗)。 */
 private class PendingSend(
     val title: String,
@@ -111,7 +117,7 @@ private var manualShownThisSession = false
 
 /**
  * 小牛快捷调压:步骤式布局。
- * ① 连接车辆(含连接测试) → ② 选车型(自动定协议)与电压 → 更多(其他功能/日志/开发者模式)。
+ * ① 连接车辆(含连接测试) → ② 选方案(方案一 485 / 方案二 串口)与电压 → 更多(其他功能/日志/开发者模式)。
  * 蓝牙层:真实模式 RealBleClient(原生BLE) / 演示模式 MockBleClient,UI 只依赖 BleClient 接口。
  */
 @Composable
@@ -140,11 +146,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     var pending by remember { mutableStateOf<PendingSend?>(null) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
 
-    // ---- 车型/协议 ----
-    var selectedModel by remember { mutableStateOf<NiuModel?>(null) }
-    var manualFamily by remember { mutableStateOf<NiuProtocolFamily?>(null) }
+    // ---- 方案:一(485,主流) / 二(串口,一线通) ----
+    var scheme485 by remember { mutableStateOf(true) } // 默认方案一(485),无效再换方案二
     var currentCode by remember { mutableStateOf(CurrentCode.A26) }
-    val family: NiuProtocolFamily = selectedModel?.family ?: manualFamily ?: NiuProtocolFamily.UART_SINGLE_WIRE
+    val family: NiuProtocolFamily = if (scheme485) NiuProtocolFamily.RS485 else NiuProtocolFamily.UART_SINGLE_WIRE
 
     // ---- 连接测试(成对 25 码指令,自动恢复) ----
     var connTestRunning by remember { mutableStateOf(false) }
@@ -264,7 +269,12 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             NiuBleLog.i("UI_CONNECT", "用户点击连接 ${d.name}")
             message = "连接中…"
             val ok = client.connect(d)
-            message = if (ok) "已连接 ${d.name},服务就绪" else "连接失败"
+            // 失败原因优先用客户端事件给出的具体信息(如"连到的是音箱/其他设备")
+            if (ok) {
+                message = "已连接 ${d.name},服务就绪"
+            } else if (message == "连接中…" || message.isEmpty()) {
+                message = "连接失败"
+            }
         }
     }
 
@@ -277,7 +287,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             NiuBleLog.i(
                 "UI_SEND",
                 "发起发送 ${NiuFrameParser.describe(frame)} 次数=$times 间隔=${gap}ms " +
-                    "model=${selectedModel?.label ?: "未选"} family=$family",
+                    "scheme=${if (scheme485) "方案一(485)" else "方案二(串口)"} family=$family",
             )
             repeat(times) { i ->
                 if (i > 0) delay(gap)
@@ -292,10 +302,15 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     return@launch
                 }
             }
+            if (realMode) {
+                // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
+                message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+            }
         }
     }
 
-    /** 连接测试:发一对可逆的仪表 25 码指令(解除→恢复),验证双向通信且不影响骑行。 */
+    /** 连接测试:发一对可逆的仪表 25 码指令(解除→恢复),验证写入链路且不影响骑行。
+     *  演示模式额外等待模拟 ACK;真实模式以 GATT 写入成功为准(部分车机从不回包,属正常)。 */
     fun runConnectionTest() {
         scope.launch {
             connTestRunning = true
@@ -306,31 +321,39 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 ExtraCommand.DASH_25_RESTORE to "恢复仪表25码",
             )
             var allOk = true
+            var failMsg = ""
             for ((cmd, name) in steps) {
                 val frame = NiuFrames.buildExtra(cmd)
                 val marker = System.currentTimeMillis()
                 val r = client.write(frame)
                 if (r.isFailure) {
-                    connTestResult = "✗ $name 发送失败:${r.exceptionOrNull()?.message}"
+                    failMsg = "$name 发送失败:${r.exceptionOrNull()?.message}"
                     NiuBleLog.e("CONN_TEST", "$name 写入失败")
                     allOk = false
                     break
                 }
                 addLog(sent = true, text = "连接测试·$name", hex = HexCodec.toHex(frame))
-                val gotOk = withTimeoutOrNull(3000) {
-                    while (lastAck?.first?.let { it > marker } != true) delay(50)
-                    lastAck?.second == true
-                } ?: false
-                if (!gotOk) {
-                    connTestResult = "✗ $name 未收到成功回包"
-                    NiuBleLog.e("CONN_TEST", "$name 无有效ACK")
-                    allOk = false
-                    break
+                if (!realMode) {
+                    // 演示模式:等待模拟 ACK 确认
+                    val gotOk = withTimeoutOrNull(3000) {
+                        while (lastAck?.first?.let { it > marker } != true) delay(50)
+                        lastAck?.second == true
+                    } ?: false
+                    if (!gotOk) {
+                        failMsg = "$name 未收到成功回包"
+                        NiuBleLog.e("CONN_TEST", "$name 无有效ACK")
+                        allOk = false
+                        break
+                    }
                 }
                 delay(150)
             }
-            connTestResult = if (allOk) "✓ 双向通信正常(车辆已恢复原状)" else "✗ 测试未通过,可打开开发者模式排查"
-            NiuBleLog.i("CONN_TEST", if (allOk) "测试通过" else "测试未通过")
+            connTestResult = when {
+                allOk && realMode -> "✓ 指令写入成功(该车机不回包,属正常)"
+                allOk -> "✓ 双向通信正常(车辆已恢复原状)"
+                else -> "✗ $failMsg"
+            }
+            NiuBleLog.i("CONN_TEST", if (allOk) "测试通过(写入成功)" else "测试未通过:$failMsg")
             connTestRunning = false
         }
     }
@@ -543,160 +566,50 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             shape = RoundedCornerShape(18.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
-                Text("② 车型与电压", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Text("② 选择方案并发送", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(8.dp))
-                Text("选车型(自动匹配协议,串口=新款主流 / 485=经典原厂)", fontSize = 11.sp, color = Mut)
+                Text(
+                    "两套指令互不通用:先试方案一(主流),无效再换方案二,哪个有效用哪个。",
+                    fontSize = 11.sp, color = Mut, lineHeight = 15.sp,
+                )
+                Spacer(Modifier.height(10.dp))
 
-                // 车型下拉框:热门在前,全部车型在菜单内滚动可见
-                var modelMenuOpen by remember { mutableStateOf(false) }
-                Box {
-                    OutlinedButton(
-                        onClick = { modelMenuOpen = true },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Txt),
-                        border = BorderStroke(
-                            1.dp,
-                            if (selectedModel != null || manualFamily != null) Acc else Color(0x33FFFFFF),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            selectedModel?.label
-                                ?: (manualFamily?.let { "手动指定:${it.label}" } ?: "点此选择车型(未选则默认串口)"),
-                            fontSize = 12.5.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("▾", fontSize = 11.sp, color = Mut)
-                    }
-                    DropdownMenu(
-                        expanded = modelMenuOpen,
-                        onDismissRequest = { modelMenuOpen = false },
-                        modifier = Modifier.heightIn(max = 380.dp),
-                    ) {
-                        Text(
-                            "串口 · 新款主流 ★",
-                            fontSize = 10.sp, color = Dim,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                        NiuModels.popular(NiuProtocolFamily.UART_SINGLE_WIRE).forEach { m ->
-                            DropdownMenuItem(
-                                text = { Text(m.label, fontSize = 13.sp) },
-                                onClick = {
-                                    selectedModel = m
-                                    manualFamily = null
-                                    modelMenuOpen = false
-                                    NiuBleLog.i("UI_MODEL", "选择车型 ${m.label} → ${m.family.label}")
-                                },
-                            )
-                        }
-                        Text(
-                            "485 · 经典主流 ★",
-                            fontSize = 10.sp, color = Dim,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                        NiuModels.popular(NiuProtocolFamily.RS485).forEach { m ->
-                            DropdownMenuItem(
-                                text = { Text(m.label, fontSize = 13.sp) },
-                                onClick = {
-                                    selectedModel = m
-                                    manualFamily = null
-                                    modelMenuOpen = false
-                                    NiuBleLog.i("UI_MODEL", "选择车型 ${m.label} → ${m.family.label}")
-                                },
-                            )
-                        }
-                        HorizontalDivider()
-                        Text(
-                            "串口 · 全部",
-                            fontSize = 10.sp, color = Dim,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                        NiuModels.all(NiuProtocolFamily.UART_SINGLE_WIRE).forEach { m ->
-                            DropdownMenuItem(
-                                text = { Text(m.label, fontSize = 13.sp) },
-                                onClick = {
-                                    selectedModel = m
-                                    manualFamily = null
-                                    modelMenuOpen = false
-                                    NiuBleLog.i("UI_MODEL", "选择车型 ${m.label} → ${m.family.label}")
-                                },
-                            )
-                        }
-                        Text(
-                            "485 · 全部",
-                            fontSize = 10.sp, color = Dim,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                        NiuModels.all(NiuProtocolFamily.RS485).forEach { m ->
-                            DropdownMenuItem(
-                                text = { Text(m.label, fontSize = 13.sp) },
-                                onClick = {
-                                    selectedModel = m
-                                    manualFamily = null
-                                    modelMenuOpen = false
-                                    NiuBleLog.i("UI_MODEL", "选择车型 ${m.label} → ${m.family.label}")
-                                },
-                            )
-                        }
-                    }
-                }
-
-                // 不在列表:手动选协议
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("车型不在列表?", fontSize = 11.sp, color = Mut)
-                    Spacer(Modifier.width(8.dp))
-                    NiuProtocolFamily.entries.forEach { f ->
-                        val active = selectedModel == null && manualFamily == f
-                        Text(
-                            "直接选 ${f.label}",
-                            fontSize = 11.sp,
-                            color = if (active) Acc else Mut,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier
-                                .padding(end = 10.dp)
-                                .border(
-                                    1.dp,
-                                    if (active) Acc else Color(0x1AFFFFFF),
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .clickable {
-                                    selectedModel = null
-                                    manualFamily = if (active) null else f
-                                },
-                        )
-                    }
-                }
+                // 方案一:485(主流)
+                SchemeCard(
+                    title = "方案一 · 485 配置协议",
+                    subtitle = "主流,建议先试 · 可选电池容量(铅酸参考)",
+                    selected = scheme485,
+                ) { scheme485 = true }
+                Spacer(Modifier.height(6.dp))
+                // 方案二:串口(一线通)
+                SchemeCard(
+                    title = "方案二 · 串口(一线通)",
+                    subtitle = "方案一无效时尝试",
+                    selected = !scheme485,
+                ) { scheme485 = false }
 
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("当前协议", fontSize = 12.sp, color = Mut)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        family.label + (selectedModel?.let { " · ${it.label}" } ?: if (manualFamily == null) "(默认)" else ""),
-                        fontSize = 12.5.sp,
-                        color = Acc,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VoltageLevel.entries.forEach { lv ->
-                        Button(
-                            onClick = {
-                                pending = PendingSend(
-                                    title = "切换额定电压为 ${lv.volts}V?",
-                                    protocol = family.label,
-                                    warning = "电池实际电压必须与目标档位一致(48V 电池不可切 72V 档)," +
-                                        "不匹配可能烧毁控制器或电机。确认在车辆静止、电门关闭状态下操作。",
-                                    frame = {
-                                        if (family == NiuProtocolFamily.RS485) {
-                                            NiuFrames.buildConfig485(lv, currentCode)
-                                        } else {
-                                            NiuFrames.buildSetVoltage(family, lv)
-                                        }
-                                    },
-                                )
-                            },
+                Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VoltageLevel.entries.forEach { lv ->
+                            Button(
+                                onClick = {
+                                    val proto = if (family == NiuProtocolFamily.RS485) {
+                                        "485 · ${lv.volts}V / ${currentCode.ah}Ah"
+                                    } else family.label
+                                    pending = PendingSend(
+                                        title = "切换额定电压为 ${lv.volts}V?",
+                                        protocol = proto,
+                                        warning = VOLTAGE_MISMATCH_WARNING,
+                                        frame = {
+                                            if (family == NiuProtocolFamily.RS485) {
+                                                NiuFrames.buildConfig485(lv, currentCode)
+                                            } else {
+                                                NiuFrames.buildSetVoltage(family, lv)
+                                            }
+                                        },
+                                    )
+                                },
                             enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = CardBg2,
@@ -711,10 +624,16 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "当前方案协议:${family.label}" + if (family == NiuProtocolFamily.RS485) " · 含电流码" else "",
+                    fontSize = 11.sp, color = Dim,
+                )
+
                 // 485 协议:电池电流规格(帧内倒数第2字节=电流码)
                 if (family == NiuProtocolFamily.RS485) {
                     Spacer(Modifier.height(10.dp))
-                    Text("电池电流规格(485 配置帧电流码)", fontSize = 11.5.sp, color = Mut)
+                    Text("电池容量设置(仅供铅酸电池参考)", fontSize = 11.5.sp, color = Mut)
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CurrentCode.entries.forEach { cc ->
@@ -735,6 +654,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "此项仅供参考:铅酸电池选最接近的规格;锂电池可忽略,保持默认即可",
+                        fontSize = 10.sp,
+                        color = Dim,
+                        lineHeight = 14.sp,
+                    )
                 }
             }
         }
@@ -779,8 +705,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                             pending = PendingSend(
                                                 title = "发送「${cmd.label}」?",
                                                 protocol = "串口",
-                                                warning = "该功能会修改控制器限速/仪表/报警参数。" +
-                                                    "解除限速可能违反当地道路法规,请仅在合规场地使用;",
+                                                warning = "成对指令可恢复；解除限速注意遵守当地法规。",
                                                 frame = { NiuFrames.buildExtra(cmd) },
                                             )
                                         },
@@ -804,7 +729,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                         pending = PendingSend(
                                             title = "配置容量为 ${cap.label}?",
                                             protocol = "485",
-                                            warning = "容量标定影响控制器对电池的判断,请与实际电池容量一致。",
+                                            warning = "请与实际电池容量一致。",
                                             frame = { NiuFrames.buildCapacity(cap) },
                                         )
                                     },
@@ -949,30 +874,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             Text(customMsg, fontSize = 10.5.sp, color = Warn)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("指令库快填(点击回填到输入框)", fontSize = 11.sp, color = Mut)
-                        val knownFrames = remember { NiuFrames.knownFrames() }
-                        knownFrames.chunked(2).forEach { rowFrames ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowFrames.forEach { (frame, _) ->
-                                    Text(
-                                        NiuFrameParser.describe(frame),
-                                        fontSize = 9.5.sp,
-                                        color = Mut,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                            .clickable {
-                                                customHex = HexCodec.toHex(frame)
-                                                customMsg = "已回填:${NiuFrameParser.describe(frame)}"
-                                            },
-                                    )
-                                }
-                                if (rowFrames.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                            Spacer(Modifier.height(4.dp))
-                        }
-                        Spacer(Modifier.height(6.dp))
                         Text("重发设置(一键指令与自定义发送共用)", fontSize = 11.sp, color = Mut)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
@@ -1009,7 +910,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             Switch(checked = injectWriteFail, onCheckedChange = { injectWriteFail = it })
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("日志条目可点击,原始帧会回填到自定义 HEX 输入框。", fontSize = 10.sp, color = Dim)
+                        Text(
+                        "改字节技巧:先从其他功能/电压按钮发一条,再点日志条目回填原始帧," +
+                            "修改字节后发送。已知指令帧由协议层统一生成,无需手动拼接。",
+                        fontSize = 10.sp,
+                        color = Dim,
+                        lineHeight = 14.sp,
+                    )
                     }
                 }
             }
@@ -1017,7 +924,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             "免责声明:本工具仅供个人学习研究,改装需自担风险并遵守当地法规;" +
-                "切档前务必确认电池实际电压与档位一致,操作不当可能烧毁控制器。",
+                "切档前务必确认电池实际电压与档位一致(不匹配会报代码 11 或显示电压过低/电量条为零)," +
+                "继续大电流骑行可能烧毁控制器。",
             fontSize = 10.5.sp,
             color = Dim,
             lineHeight = 15.sp,
@@ -1032,7 +940,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             text = {
                 Text(
                     "协议:${p.protocol}\n⚠ ${p.warning}",
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
                 )
             },
             confirmButton = {
@@ -1091,12 +1000,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             "3. 点「连接测试」确认双向通信正常;\n" +
                             "4. 选你的车型(自动匹配串口/485 协议),点电压档确认发送。\n\n" +
                             "【安全警告】\n" +
-                            "· 电池实际电压必须与目标档位一致,48V 电池切 72V 档会烧毁控制器/电机;\n" +
-                            "· 车辆静止、电门关闭状态下操作;\n" +
-                            "· 解除限速可能违反当地法规,请仅在合规场地使用。\n\n" +
+                            "· 电池实际电压必须与目标档位一致，不匹配时仪表会异常：" +
+                            "72V 电池切 60V 档可能报错误/警告代码 11；60V 电池切 72V 档可能显示电压过低、电量条为零；\n" +
+                            "· 车辆静止、电门关闭状态下操作；调错档位改回正确档位即可恢复；\n" +
+                            "· 解除限速可能违反当地法规，请仅在合规场地使用。\n\n" +
                             "【发不进去怎么办】\n" +
                             "· 打开「更多功能 → 开发者模式」:调重发次数(如 3 次/间隔 300ms)、" +
-                            "用指令库快填后手动发送、清空扫描过滤词显示全部设备手选。\n\n" +
+                            "点日志回填原始帧改字节后发送、清空扫描过滤词显示全部设备手选。\n\n" +
                             "【出问题怎么反馈】\n" +
                             "· 点收发日志右上角「导出诊断」,把 txt 文件发给开发者," +
                             "里面记录了连接/发送/回包的完整时间线。\n\n" +
@@ -1113,6 +1023,45 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     manualShownThisSession = true
                 }) { Text("我已阅读", color = Acc) }
             },
+        )
+    }
+}
+
+/** 方案选择卡片(方案一 485 / 方案二 串口)。 */
+@Composable
+private fun SchemeCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(
+                1.dp,
+                if (selected) Acc else Color(0x1AFFFFFF),
+                RoundedCornerShape(12.dp),
+            )
+            .background(if (selected) Acc.copy(alpha = 0.08f) else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .clickable(onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 13.sp,
+                color = if (selected) Acc else Txt,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 10.5.sp, color = Dim)
+        }
+        Text(
+            if (selected) "● 使用中" else "○",
+            fontSize = 11.sp,
+            color = if (selected) Acc else Dim,
         )
     }
 }

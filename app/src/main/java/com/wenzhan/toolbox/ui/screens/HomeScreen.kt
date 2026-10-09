@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,6 +73,9 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
         it.versionName.isNotEmpty() &&
             RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME)
     }
+        // 断网兜底:持久化的强制更新(此前任一次在线拉到过)断网时继续弹,无法绕过
+        ?: AppStore.forcedUpdateJson?.let { RemoteConfigClient.parseUpdate(it) }
+            ?.takeIf { it.forceUpdate && RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME) }
     LaunchedEffect(upgradeCandidate) {
         if (upgradeCandidate != null && !sessionUpgradeShown) {
             sessionUpgradeShown = true
@@ -136,13 +137,43 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     }
                 }
             } else {
-            // 失效或未登录（token 被清/未设置）统一走横幅，提供去设置的入口
-            if (state.expired || state.error == "未登录") {
-                ExpiredBanner(onOpenSettings = onOpenSettings)
-                Spacer(Modifier.height(10.dp))
-            } else state.error?.let {
-                Text("刷新失败：$it", color = Warn, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-            }
+            // 未登录（首次打开/token 失效被清）：整块替换为登录引导，不露空数据（减法）
+            val notLoggedIn = state.expired || state.error == "未登录"
+            val noSn = !notLoggedIn && state.error == "未设置电池 SN"
+            if (notLoggedIn || noSn) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CardBg2),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("🔋", fontSize = 44.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (notLoggedIn) "登录后查看电池数据" else "请填写电池编号",
+                            fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (notLoggedIn)
+                                "⚠ 仅支持「智霸锂电」联网电池\n其他品牌电池查询不到数据，请勿登录"
+                            else
+                                "智霸锂电电池外壳/小程序里可查编号\n填入设置页后即可查询",
+                            color = Mut, fontSize = 12.sp, lineHeight = 17.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onOpenSettings) {
+                            Text(if (notLoggedIn) "去登录" else "去填写编号")
+                        }
+                    }
+                }
+            } else {
+                state.error?.let {
+                    Text("刷新失败：$it", color = Warn, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                }
 
             val snap = state.snapshot
             val pct = snap?.volume ?: 0
@@ -230,6 +261,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             }
+            }
         }
     }
 
@@ -262,8 +294,13 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.downloadUrl))
                             )
                         }
-                        close()
+                        // 强制升级:点下载后弹窗保持(否则点跳转即绕过);非强制才关闭
+                        if (!u.forceUpdate) close()
                     }) { Text("立即升级") }
+                }
+                // 强制升级但未配下载地址:保留"重试"按钮维持弹窗不消失
+                if (u.forceUpdate && u.downloadUrl.isBlank()) {
+                    TextButton(onClick = { }) { Text("重试") }
                 }
             },
             dismissButton = {
@@ -388,20 +425,3 @@ private fun KeyCard(modifier: Modifier, value: String, unit: String, label: Stri
     }
 }
 
-@Composable
-private fun ExpiredBanner(onOpenSettings: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Bad.copy(alpha = 0.15f)), shape = RoundedCornerShape(14.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("登录已失效", color = Bad, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-            Button(
-                onClick = onOpenSettings,
-                colors = ButtonDefaults.buttonColors(containerColor = Bad),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-            ) { Text("去设置重新登录", fontSize = 11.sp) }
-        }
-    }
-}

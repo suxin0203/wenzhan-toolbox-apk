@@ -1,5 +1,6 @@
 package com.wenzhan.toolbox.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -39,6 +42,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 登录框顶部醒目提示：只支持智霸锂电，避免其他品牌用户白注册白登录。 */
+@Composable
+private fun ZhibaOnlyNotice() {
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0x1AF23645), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(
+            "⚠ 仅支持「智霸锂电」电池\n其他品牌电池查询不到数据，请勿注册/登录",
+            fontSize = 11.sp,
+            color = Bad,
+            lineHeight = 15.sp,
+        )
+    }
+}
+
 @Composable
 fun TokenLoginDialog(onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(AppStore.token) }
@@ -49,6 +70,8 @@ fun TokenLoginDialog(onDismiss: () -> Unit) {
         title = { Text("token 登录") },
         text = {
             Column {
+                ZhibaOnlyNotice()
+                Spacer(Modifier.height(10.dp))
                 Text("粘贴或输入从小程序抓取的 token，保存后自动刷新。", fontSize = 11.5.sp, color = Mut)
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
@@ -99,6 +122,8 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit) {
         title = { Text("短信登录") },
         text = {
             Column {
+                ZhibaOnlyNotice()
+                Spacer(Modifier.height(10.dp))
                 Text("与小程序同链路：手机号获取验证码后登录，返回 token。", fontSize = 11.sp, color = Mut)
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(

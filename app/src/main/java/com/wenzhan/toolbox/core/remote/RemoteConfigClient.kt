@@ -100,4 +100,26 @@ object RemoteConfigClient {
         }
         return false
     }
+
+    /** 序列化单个 update 对象(强更持久化用,断网时据此继续弹)。 */
+    fun UpdateInfo.toJsonString(): String =
+        org.json.JSONObject().apply {
+            put("versionName", versionName)
+            put("forceUpdate", forceUpdate)
+            put("downloadUrl", downloadUrl)
+            put("updateLog", updateLog)
+        }.toString()
+
+    /** 从持久化的 update JSON 恢复(容错,失败返回 null)。 */
+    fun parseUpdate(json: String): UpdateInfo? = try {
+        val o = org.json.JSONObject(json)
+        UpdateInfo(
+            versionName = o.optString("versionName", ""),
+            forceUpdate = o.optBoolean("forceUpdate", true),
+            downloadUrl = o.optString("downloadUrl", ""),
+            updateLog = o.optString("updateLog", ""),
+        ).takeIf { it.versionName.isNotEmpty() }
+    } catch (t: Throwable) {
+        null
+    }
 }

@@ -78,6 +78,9 @@ class RealBleClient(context: Context) : BleClient {
     private var connectDone: CompletableDeferred<Boolean>? = null
     private val opGen = AtomicInteger(0)
 
+    /** 最近一次连接失败的具体原因(供 UI 展示,如"连到的是音箱/其他设备")。 */
+    @Volatile var lastFailReason: String? = null
+
     // ---- 会话统计(断开时输出摘要,方便导出分析) ----
     private var statWrites = 0
     private var statWriteFails = 0
@@ -156,6 +159,7 @@ class RealBleClient(context: Context) : BleClient {
         }
         statWrites = 0; statWriteFails = 0; statNotifies = 0
         connStartMs = System.currentTimeMillis()
+        lastFailReason = null
         NiuBleLog.i("CONN_START", "addr=${device.address} name=${device.name} bond=$bondStr")
         val done = CompletableDeferred<Boolean>()
         connectDone = done
@@ -173,11 +177,13 @@ class RealBleClient(context: Context) : BleClient {
         val ok = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { done.await() } ?: false
         connectDone = null
         if (!ok) {
-            NiuBleLog.e("CONN_FAIL", "超时(${CONNECT_TIMEOUT_MS}ms)或失败,释放 GATT")
-            _events.emit(BleEvent.Error("连接失败:车机不在范围或未授权,请重试"))
+            val reason = lastFailReason ?: "连接超时:车机不在范围/未上电,或需先在小牛官方 APP 配对一次"
+            NiuBleLog.e("CONN_FAIL", "$reason (耗时${CONNECT_TIMEOUT_MS}ms 内未完成)")
+            _events.emit(BleEvent.Error(reason))
             runCatching { g.disconnect(); g.close() }
             if (gatt === g) gatt = null
             _state.value = BleConnState.DISCONNECTED
+            lastFailReason = null
         }
         return ok
     }
@@ -286,7 +292,8 @@ class RealBleClient(context: Context) : BleClient {
         @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
-                NiuBleLog.e("SERVICE_FAIL", "发现服务失败 status=$status")
+                lastFailReason = "发现服务失败(status=$status),请重试"
+                NiuBleLog.e("SERVICE_FAIL", lastFailReason ?: "")
                 connectDone?.complete(false)
                 return
             }
@@ -303,7 +310,8 @@ class RealBleClient(context: Context) : BleClient {
             val svcUuidStr = NiuGattMatcher.pickService(services)
                 ?: services.keys.firstOrNull { it.equals(NiuUuids.LEGACY_SERVICE.toString(), true) }
             if (svcUuidStr == null) {
-                NiuBleLog.e("SERVICE_FAIL", "未找到车机服务(基型与旧 UUID 均未命中)")
+                lastFailReason = "该设备没有车机通信服务(8ec94e 基型),可能是蓝牙音箱/其他设备,请选真正的车机(NIU Link)"
+                NiuBleLog.e("SERVICE_FAIL", lastFailReason ?: "")
                 connectDone?.complete(false)
                 return
             }
@@ -317,7 +325,8 @@ class RealBleClient(context: Context) : BleClient {
                 writeU = notifyU
             }
             if (notifyU == null || writeU == null) {
-                NiuBleLog.e("SERVICE_FAIL", "服务内未找到 notify/write 特征 chars=$chars")
+                lastFailReason = "车机服务内缺少 notify/write 特征,可能为其他设备或固件异常"
+                NiuBleLog.e("SERVICE_FAIL", lastFailReason ?: "")
                 connectDone?.complete(false)
                 return
             }

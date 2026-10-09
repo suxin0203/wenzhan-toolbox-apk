@@ -35,6 +35,21 @@ object RemoteConfigRepository {
             when {
                 cfg != null -> {
                     AppStore.remoteConfigJson = raw
+                    // 强更持久化:拉到 forceUpdate 且需升级 → 记住;本地版本追上 → 解除。
+                    // 这样断网/清缓存也无法绕过强更(简单可靠的补丁思路)。
+                    val u = cfg.update
+                    val local = com.wenzhan.toolbox.BuildConfig.VERSION_NAME
+                    if (u != null && u.versionName.isNotEmpty()) {
+                        if (RemoteConfigClient.shouldUpgrade(u.versionName, local)) {
+                            if (u.forceUpdate) {
+                                AppStore.forcedUpdateJson = with(RemoteConfigClient) { u.toJsonString() }
+                            } else {
+                                AppStore.forcedUpdateJson = null // 非强更不持久化
+                            }
+                        } else {
+                            AppStore.forcedUpdateJson = null // 本地已追上,解除
+                        }
+                    }
                     _state.value = _state.value.copy(config = cfg, loading = false, lastError = null)
                 }
                 else -> {

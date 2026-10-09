@@ -8,82 +8,101 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 教程扩展指令回归测试(2026-09 教程图片,十进制抄录逐字节断言)。
- * 覆盖:串口其他功能 8 条、485 容量配置 2 条、485 电压+电流码泛化。
+ * 教程扩展指令回归测试(全部 = 教程数字串按字面 hex,2026-10-01 数制修正后)。
+ * 覆盖:串口其他功能 8 条、485 容量 2 条、485 泛化、GATT 结构识别。
  */
 class NiuExtraCommandsTest {
 
-    private fun dec(dec: List<Int>): ByteArray = dec.map { it.toByte() }.toByteArray()
+    private fun hx(s: String): ByteArray = HexCodec.fromHex(s)
 
     // ---- 串口其他功能(教程第1图) ----
 
     @Test
     fun 解限速和报警音_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.UNLOCK_SPEED_ALARM))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.UNLOCK_SPEED_ALARM),
+        )
     }
 
     @Test
     fun 限速并打开超速报警音_与教程一致() {
-        val expected = dec(listOf(67, 84, 56, 87, 26, 35, 31, 13, 34, 61, 30, 60, 22, 77, 41, 96, 87, 26, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.LIMIT_SPEED_ALARM_ON))
+        assertArrayEquals(
+            hx("67 84 56 87 26 35 31 13 34 61 30 60 22 77 41 96 87 26 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.LIMIT_SPEED_ALARM_ON),
+        )
     }
 
     @Test
     fun 解除仪表25码上限_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 84, 26, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.DASH_25_REMOVE))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 84 26 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.DASH_25_REMOVE),
+        )
     }
 
     @Test
     fun 恢复仪表25码上限_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 84, 25, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.DASH_25_RESTORE))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 84 25 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.DASH_25_RESTORE),
+        )
     }
 
     @Test
     fun 单独解报警音_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 86, 29, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.ALARM_ONLY_OFF))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 86 29 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.ALARM_ONLY_OFF),
+        )
     }
 
     @Test
     fun 单独解限速_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 86, 28, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.SPEED_ONLY_UNLOCK))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 86 28 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.SPEED_ONLY_UNLOCK),
+        )
     }
 
     @Test
     fun X3车型解限速_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 22, 12, 44, 33, 61, 62, 92, 28, 23, 54, 22, 79, 87, 26, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.X3_UNLOCK_SPEED))
+        assertArrayEquals(
+            hx("67 84 85 59 22 12 44 33 61 62 92 28 23 54 22 79 87 26 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.X3_UNLOCK_SPEED),
+        )
     }
 
     @Test
     fun X3车型限速_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 22, 12, 44, 33, 61, 62, 92, 28, 23, 54, 22, 79, 87, 27, 35, 31))
-        assertArrayEquals(expected, NiuFrames.buildExtra(ExtraCommand.X3_LIMIT_SPEED))
+        assertArrayEquals(
+            hx("67 84 85 59 22 12 44 33 61 62 92 28 23 54 22 79 87 27 35 31"),
+            NiuFrames.buildExtra(ExtraCommand.X3_LIMIT_SPEED),
+        )
     }
 
     // ---- 485 容量配置(教程第1图) ----
 
     @Test
     fun 配置容量39点5Ah_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 38, 86, 39, 50, 26))
-        assertArrayEquals(expected, NiuFrames.buildCapacity(CapacityLevel.AH39_5))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 38 86 39 50 26"),
+            NiuFrames.buildCapacity(CapacityLevel.AH39_5),
+        )
     }
 
     @Test
     fun 配置容量23Ah_与教程一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 38, 86, 23, 0, 26))
-        assertArrayEquals(expected, NiuFrames.buildCapacity(CapacityLevel.AH23))
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 38 86 23 00 26"),
+            NiuFrames.buildCapacity(CapacityLevel.AH23),
+        )
     }
 
-    // ---- 485 电压+电流码泛化(教程第7图规律) ----
+    // ---- 485 泛化(电压码+电流码,教程第7图规律) ----
 
     @Test
     fun 电流码对照表_与教程一致() {
-        // 26安=03, 35安=08, 38安=06, 45安=0C, 48安=07
         assertEquals(0x03, CurrentCode.fromAh(26)!!.code)
         assertEquals(0x08, CurrentCode.fromAh(35)!!.code)
         assertEquals(0x06, CurrentCode.fromAh(38)!!.code)
@@ -94,16 +113,20 @@ class NiuExtraCommandsTest {
 
     @Test
     fun 泛化485帧_48V加45A_与教程示例一致() {
-        // 教程第7图:"48伏45安的, 67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 02 0C 26"
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 39, 87, 2, 12, 26))
-        assertArrayEquals(expected, NiuFrames.buildConfig485(VoltageLevel.V48, CurrentCode.A45))
+        // 教程第7图:"48伏45安的,…39 87 02 0C 26"
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 02 0C 26"),
+            NiuFrames.buildConfig485(VoltageLevel.V48, CurrentCode.A45),
+        )
     }
 
     @Test
     fun 泛化485帧_72V加45A_与教程实操截图一致() {
-        // 教程第2图手动发送:… 87 05 0C 26
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 39, 87, 5, 12, 26))
-        assertArrayEquals(expected, NiuFrames.buildConfig485(VoltageLevel.V72, CurrentCode.A45))
+        // 教程第2图助手成功写入:…87 05 0C 26
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 05 0C 26"),
+            NiuFrames.buildConfig485(VoltageLevel.V72, CurrentCode.A45),
+        )
     }
 
     @Test
@@ -116,32 +139,31 @@ class NiuExtraCommandsTest {
         }
     }
 
-    // ---- 解析器覆盖新帧 ----
+    // ---- 解析器覆盖 ----
 
     @Test
     fun 解析器识别全部其他功能帧() {
         for (cmd in ExtraCommand.entries) {
-            val r = NiuFrameParser.parse(NiuFrames.buildExtra(cmd))
-            assertEquals(NiuFrameParser.Result.Extra(cmd), r)
+            assertEquals(NiuFrameParser.Result.Extra(cmd), NiuFrameParser.parse(NiuFrames.buildExtra(cmd)))
         }
     }
 
     @Test
     fun 解析器识别容量帧() {
         for (cap in CapacityLevel.entries) {
-            val r = NiuFrameParser.parse(NiuFrames.buildCapacity(cap))
-            assertEquals(NiuFrameParser.Result.Capacity(cap), r)
+            assertEquals(NiuFrameParser.Result.Capacity(cap), NiuFrameParser.parse(NiuFrames.buildCapacity(cap)))
         }
     }
 
     @Test
-    fun 新帧与旧调压帧互不冲突() {
-        val all = mutableListOf<ByteArray>()
-        for (f in NiuProtocolFamily.entries) for (v in VoltageLevel.entries) all.add(NiuFrames.buildSetVoltage(f, v))
-        for (c in ExtraCommand.entries) all.add(NiuFrames.buildExtra(c))
-        for (cap in CapacityLevel.entries) all.add(NiuFrames.buildCapacity(cap))
-        val hexes = all.map { HexCodec.toHex(it, "") }
+    fun 已知帧总数16条且互不冲突且解析全覆盖() {
+        val known = NiuFrames.knownFrames()
+        assertEquals(16, known.size)
+        val hexes = known.map { HexCodec.toHex(it.first, "") }
         assertEquals("已知帧之间出现完全相同的字节序列", hexes.size, hexes.toSet().size)
+        for ((frame, _) in known) {
+            assertNotNull(NiuFrameParser.parse(frame))
+        }
     }
 
     @Test
@@ -165,7 +187,6 @@ class NiuExtraCommandsTest {
 
     @Test
     fun GattMatcher_用户风速尾段52也命中基型() {
-        // 用户只记得尾段 52,前段不确定:基型前缀+中段命中即可,尾段任意
         assertTrue(NiuGattMatcher.isNiuService("8ec94e30-f315-4f60-9fb8-838830daea52"))
         assertTrue(NiuGattMatcher.isNiuService("8ec94e31-f315-4f60-9fb8-838830daea52"))
     }
@@ -178,7 +199,6 @@ class NiuExtraCommandsTest {
 
     @Test
     fun GattMatcher_按属性挑收发特征_模拟风速实机结构() {
-        // 服务 8ec94e3X 下两个特征:notify 第1个,write 第2个(教程样机结构)
         val chars = mapOf(
             "8ec94e31-f315-4f60-9fb8-838830daea52" to setOf("notify", "read"),
             "8ec94e32-f315-4f60-9fb8-838830daea52" to setOf("write", "read", "write_no_response"),
@@ -201,17 +221,16 @@ class NiuExtraCommandsTest {
 
     @Test
     fun GattMatcher_基型命中优先于回退() {
-        val niu = mapOf("8ec94e30-f315-4f60-9fb8-838830daea52" to mapOf("w" to setOf("write")))
-        val other = mapOf("aaaa-bbbb" to mapOf("w" to setOf("write")))
-        val services = linkedMapOf<String, Map<String, Set<String>>>()
-        services.putAll(other)
-        services.putAll(niu)
+        val services = linkedMapOf(
+            "aaaa-bbbb" to mapOf("w" to setOf("write")),
+            "8ec94e30-f315-4f60-9fb8-838830daea52" to mapOf("w" to setOf("write")),
+        )
         assertEquals("8ec94e30-f315-4f60-9fb8-838830daea52", NiuGattMatcher.pickService(services))
     }
 
     @Test
     fun 已知帧总数16条且解析全覆盖() {
-        assertEquals(6 + 8 + 2, NiuFrames.knownFrames().size)
+        assertEquals(16, NiuFrames.knownFrames().size)
         for ((frame, _) in NiuFrames.knownFrames()) {
             assertNotNull(NiuFrameParser.parse(frame))
         }

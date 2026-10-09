@@ -11,14 +11,14 @@ package com.wenzhan.toolbox.core.niu
 /** 电压档位。 */
 enum class VoltageLevel(
     val volts: Int,
-    /** 单线串口帧倒数第 2 字节(即十进制 48/60/72 原值)。 */
+    /** 串口帧电压字节:BCD 编码(48V→0x48,60V→0x60,72V→0x72)。 */
     val uartByte: Int,
     /** 485 帧倒数第 3 字节的档位索引。 */
     val rs485Index: Int,
 ) {
-    V48(48, 0x30, 0x02),
-    V60(60, 0x3C, 0x03),
-    V72(72, 0x48, 0x05);
+    V48(48, 0x48, 0x02),
+    V60(60, 0x60, 0x03),
+    V72(72, 0x72, 0x05);
 
     companion object {
         fun fromVolts(volts: Int): VoltageLevel = entries.first { it.volts == volts }
@@ -78,49 +78,49 @@ enum class CurrentCode(val ah: Int, val code: Int) {
     }
 }
 
-/** 容量配置档(485 帧族,功能码 38 86)。数值按"整数部分字节+小数部分字节"编码:39.5Ah→39,50。 */
+/** 容量配置档(485 帧族,功能码 38 86)。数值按 BCD 编码:39.5Ah→0x39,0x50;23Ah→0x23,0x00。 */
 enum class CapacityLevel(val label: String, val intPart: Int, val fracPart: Int) {
     AH39_5("39.5Ah", 39, 50),
     AH23("23Ah", 23, 0);
 }
 
 /**
- * 串口(一线通)帧族的其他功能指令(限速/仪表/报警),来源=教程第1图十进制抄录。
+ * 串口(一线通)帧族的其他功能指令(限速/仪表/报警),来源=教程第1图,数字串即 hex 字节(2026-10-01 数制修正)。
  * 均为固定帧,与"设置额定电压"共用帧头结构,仅参数字节不同。
  */
 enum class ExtraCommand(val label: String, val frame: ByteArray) {
     UNLOCK_SPEED_ALARM(
         "解限速和报警音",
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F571A231F"),
+        HexCodec.fromHex("6784855911124499612592282354227987263531"),
     ),
     LIMIT_SPEED_ALARM_ON(
         "限速并开超速报警",
         // 独立帧,不与其他共头部
-        HexCodec.fromHex("435438571A231F0D223D1E3C164D2960571A231F"),
+        HexCodec.fromHex("6784568726353113346130602277419687263531"),
     ),
     DASH_25_REMOVE(
         "解除仪表25码上限",
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F541A231F"),
+        HexCodec.fromHex("6784855911124499612592282354227984263531"),
     ),
     DASH_25_RESTORE(
         "恢复仪表25码上限",
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F5419231F"),
+        HexCodec.fromHex("6784855911124499612592282354227984253531"),
     ),
     ALARM_ONLY_OFF(
         "单独解报警音",
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F561D231F"),
+        HexCodec.fromHex("6784855911124499612592282354227986293531"),
     ),
     SPEED_ONLY_UNLOCK(
         "单独解限速",
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F561C231F"),
+        HexCodec.fromHex("6784855911124499612592282354227986283531"),
     ),
     X3_UNLOCK_SPEED(
         "X3车型解限速",
-        HexCodec.fromHex("4354553B160C2C213D3E5C1C1736164F571A231F"),
+        HexCodec.fromHex("6784855922124433616292282354227987263531"),
     ),
     X3_LIMIT_SPEED(
         "X3车型限速",
-        HexCodec.fromHex("4354553B160C2C213D3E5C1C1736164F571B231F"),
+        HexCodec.fromHex("6784855922124433616292282354227987273531"),
     );
 
     companion object {
@@ -147,17 +147,17 @@ object NiuFrames {
 
     /** 单线串口帧前 18 字节(所有电压档共用)。 */
     private val UART_HEAD: ByteArray =
-        HexCodec.fromHex("4354553B0B0C2C633D195C1C1736164F571A")
-    private const val UART_TAIL: Int = 0x1F
+        HexCodec.fromHex("678485591112449961259228235422798726")
+    private const val UART_TAIL: Int = 0x31
 
     /** 485 帧前 17 字节;其后为 电压码 + 电流码 + 固定尾字节。 */
-    private val RS485_HEAD: ByteArray =
-        HexCodec.fromHex("4354553B0B0C4C633D165C2B17362D2757")
-    private const val RS485_TAIL: Int = 0x1A
+    internal val RS485_HEAD: ByteArray =
+        HexCodec.fromHex("6784855911127699612292432354453987")
+    internal const val RS485_TAIL: Int = 0x26
 
     /** 容量配置帧前 17 字节(功能码 26 56 与电压配置的 27 57 区分)。 */
     private val CAPACITY_HEAD: ByteArray =
-        HexCodec.fromHex("4354553B0B0C4C633D165C2B17362D2656")
+        HexCodec.fromHex("6784855911127699612292432354453886")
 
     /** 构造"设置额定电压"指令帧(20 字节)。 */
     fun buildSetVoltage(family: NiuProtocolFamily, level: VoltageLevel): ByteArray =
@@ -175,19 +175,28 @@ object NiuFrames {
     fun buildConfig485(level: VoltageLevel, current: CurrentCode): ByteArray =
         RS485_HEAD + byteArrayOf(level.rs485Index.toByte(), current.code.toByte(), RS485_TAIL.toByte())
 
-    /** 容量配置帧(485 帧族,功能码不同:…2D 26 56 + 整数字节 + 小数字节 + 1A)。 */
-    fun buildCapacity(cap: CapacityLevel): ByteArray =
-        CAPACITY_HEAD + byteArrayOf(cap.intPart.toByte(), cap.fracPart.toByte(), RS485_TAIL.toByte())
+    /** 容量配置帧(485 帧族):头 + 容量 BCD 两字节(整数,小数)+ 尾。39.5Ah→39 50。 */
+    fun buildCapacity(cap: CapacityLevel): ByteArray {
+        fun bcd(n: Int): Int = ((n / 10) shl 4) or (n % 10)
+        return CAPACITY_HEAD + byteArrayOf(
+            bcd(cap.intPart).toByte(),
+            bcd(cap.fracPart).toByte(),
+            RS485_TAIL.toByte(),
+        )
+    }
 
     /** 串口(一线通)其他功能指令帧(固定 20 字节)。 */
     fun buildExtra(cmd: ExtraCommand): ByteArray = cmd.frame
 
-    /** 全部已知帧 → 解析结果注册表(解析器与日志描述共用)。 */
+    /** 全部已知帧 → 解析结果注册表(解析器与日志描述共用)。485 条目携带默认电流码 26Ah。 */
     internal fun knownFrames(): List<Pair<ByteArray, NiuFrameParser.Result>> = buildList {
-        for (f in NiuProtocolFamily.entries) {
-            for (v in VoltageLevel.entries) {
-                add(buildSetVoltage(f, v) to NiuFrameParser.Result.VoltageFrame(f, v))
-            }
+        for (v in VoltageLevel.entries) {
+            add(buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, v) to
+                NiuFrameParser.Result.VoltageFrame(NiuProtocolFamily.UART_SINGLE_WIRE, v, null))
+        }
+        for (v in VoltageLevel.entries) {
+            add(buildConfig485(v, CurrentCode.A26) to
+                NiuFrameParser.Result.VoltageFrame(NiuProtocolFamily.RS485, v, CurrentCode.A26))
         }
         for (c in ExtraCommand.entries) {
             add(buildExtra(c) to NiuFrameParser.Result.Extra(c))
@@ -215,24 +224,48 @@ object NiuFrames {
 object NiuFrameParser {
 
     sealed interface Result {
-        data class VoltageFrame(val family: NiuProtocolFamily, val level: VoltageLevel) : Result
+        data class VoltageFrame(
+            val family: NiuProtocolFamily,
+            val level: VoltageLevel,
+            /** 485 配置帧的电流规格;串口帧为 null。 */
+            val current: CurrentCode? = null,
+        ) : Result
         data class Extra(val command: ExtraCommand) : Result
         data class Capacity(val cap: CapacityLevel) : Result
     }
 
     private val registry: List<Pair<ByteArray, Result>> by lazy { NiuFrames.knownFrames() }
 
-    /** 与全部已知帧(6 调压 + 8 其他功能 + 2 容量)做精确匹配;不匹配返回 null。 */
+    /**
+     * 与全部已知帧(6 调压 + 8 其他功能 + 2 容量)做精确匹配。
+     * 另对 485 配置帧做容错解析:头/尾匹配即解析,电压码或电流码超出已知表也能识别(标 null)。
+     */
     fun parse(frame: ByteArray): Result? {
         if (frame.size != 20) return null
-        return registry.firstOrNull { it.first.contentEquals(frame) }?.second
+        registry.firstOrNull { it.first.contentEquals(frame) }?.let { return it.second }
+        // 容错:485 配置帧(头部 17 字节 + 尾 1A),电压码/电流码可能是表外值
+        if (frame.copyOfRange(0, 17).contentEquals(NiuFrames.RS485_HEAD) &&
+            frame[19] == NiuFrames.RS485_TAIL.toByte()
+        ) {
+            val level = VoltageLevel.entries.firstOrNull { it.rs485Index == (frame[17].toInt() and 0xFF) }
+            val cur = CurrentCode.entries.firstOrNull { it.code == (frame[18].toInt() and 0xFF) }
+            if (level != null) return Result.VoltageFrame(NiuProtocolFamily.RS485, level, cur)
+        }
+        return null
     }
 
-    /** 人类可读的帧描述,如"单线串口·设置60V"。 */
+    /** 人类可读的帧描述,如"串口·设置60V"、"485·配置60V/45Ah"。 */
     fun describe(frame: ByteArray): String {
         if (frame.size != 20) return "未知帧(${HexCodec.toHex(frame)})"
         return when (val r = parse(frame)) {
-            is Result.VoltageFrame -> "${r.family.label}·设置${r.level.volts}V"
+            is Result.VoltageFrame ->
+                if (r.family == NiuProtocolFamily.RS485) {
+                    val cur = r.current?.let { "${it.ah}Ah" }
+                        ?: "码0x${(frame[18].toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')}"
+                    "485·配置${r.level.volts}V/$cur"
+                } else {
+                    "串口·设置${r.level.volts}V"
+                }
             is Result.Extra -> "串口·${r.command.label}"
             is Result.Capacity -> "485·配置容量${r.cap.label}"
             null -> "未知帧(${HexCodec.toHex(frame)})"

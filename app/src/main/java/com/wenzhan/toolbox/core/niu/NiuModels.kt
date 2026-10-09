@@ -11,8 +11,8 @@ object NiuModels {
 
     val ALL: List<NiuModel> = listOf(
         // ---- 串口协议 · 热门(新款主流) ----
+        // 注意:NX风速 (2026) 已于 2026-09-23 真车实测归入 485(见下方 RS485 段),勿再移回串口。
         NiuModel("FX风速 (2025)", NiuProtocolFamily.UART_SINGLE_WIRE, popular = true),
-        NiuModel("NX风速 (2026)", NiuProtocolFamily.UART_SINGLE_WIRE, popular = true),
         NiuModel("NX马拉松 (2025)", NiuProtocolFamily.UART_SINGLE_WIRE, popular = true),
         NiuModel("MT Sport (2025/2026)", NiuProtocolFamily.UART_SINGLE_WIRE, popular = true),
         NiuModel("NXT2 (2026)", NiuProtocolFamily.UART_SINGLE_WIRE, popular = true),
@@ -34,6 +34,8 @@ object NiuModels {
         NiuModel("U ONE", NiuProtocolFamily.UART_SINGLE_WIRE),
         NiuModel("NX 马拉松", NiuProtocolFamily.UART_SINGLE_WIRE),
         // ---- 485 协议 · 热门(经典主流) ----
+        // NX风速 (2026):2026-09-23 真车实测,485 配置帧(60V/72V·45Ah)经 8ec94e32 写入有效 → 归 485。
+        NiuModel("NX风速 (2026)", NiuProtocolFamily.RS485, popular = true),
         NiuModel("NQi GT", NiuProtocolFamily.RS485, popular = true),
         NiuModel("MQiL", NiuProtocolFamily.RS485, popular = true),
         NiuModel("老款 N1S", NiuProtocolFamily.RS485, popular = true),

@@ -6,59 +6,91 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * 核心回归测试:6 条指令帧与视频素材截图逐字节一致(十进制转十六进制)。
- * 这是把逆向成果钉死的测试,帧模板任何变动都会在这里先红。
+ * 核心回归测试:全部指令帧 = 教程/助手日志中的数字串按字面 hex(2026-10-01 数制修正)。
+ * 历史教训:这些数字串本身就是字节,不做十进制→十六进制转换。
  */
 class NiuProtocolTest {
 
-    private fun dec(dec: List<Int>): ByteArray =
-        dec.map { it.toByte() }.toByteArray()
+    private fun hx(s: String): ByteArray = HexCodec.fromHex(s)
+
+    // ---- 串口族(设置额定电压,尾 31) ----
 
     @Test
-    fun 串口_48V帧与视频素材一致() {
-        // 截图原文(十进制): 67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 48 31
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 48, 31))
+    fun 串口_48V帧与教程一致() {
         assertArrayEquals(
-            expected,
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 48 31"),
             NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V48),
         )
     }
 
     @Test
-    fun 串口_60V帧与视频素材一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 60, 31))
-        assertArrayEquals(
-            expected,
-            NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60),
-        )
+    fun 串口_60V帧与教程一致() {
+        val expected = hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 60 31")
+        val actual = NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60)
+        assertArrayEquals(expected, actual)
     }
 
     @Test
-    fun 串口_72V帧与视频素材一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 44, 99, 61, 25, 92, 28, 23, 54, 22, 79, 87, 26, 72, 31))
+    fun 串口_72V帧与教程一致() {
         assertArrayEquals(
-            expected,
+            hx("67 84 85 59 11 12 44 99 61 25 92 28 23 54 22 79 87 26 72 31"),
             NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V72),
         )
     }
 
+    // ---- 485 族(配置电压+容量码,尾 26) ----
+
     @Test
-    fun RS485_48V帧与视频素材一致() {
-        // 截图原文(十进制): 67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 02 03 26
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 39, 87, 2, 3, 26))
-        assertArrayEquals(expected, NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V48))
+    fun 配置485帧_48V默认26Ah_与教程一致() {
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 02 03 26"),
+            NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V48),
+        )
     }
 
     @Test
-    fun RS485_60V帧与视频素材一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 39, 87, 3, 3, 26))
-        assertArrayEquals(expected, NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V60))
+    fun 配置485帧_60V默认26Ah_与教程一致() {
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 03 03 26"),
+            NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V60),
+        )
     }
 
     @Test
-    fun RS485_72V帧与视频素材一致() {
-        val expected = dec(listOf(67, 84, 85, 59, 11, 12, 76, 99, 61, 22, 92, 43, 23, 54, 45, 39, 87, 5, 3, 26))
-        assertArrayEquals(expected, NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V72))
+    fun 配置485帧_72V默认26Ah_与教程一致() {
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 05 03 26"),
+            NiuFrames.buildSetVoltage(NiuProtocolFamily.RS485, VoltageLevel.V72),
+        )
+    }
+
+    @Test
+    fun 泛化485帧_60V加45Ah_与朋友助手实测成功帧一致() {
+        // 朋友手机 BLE 助手实车写入成功(2026-09):…87 03 0C 26
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 03 0C 26"),
+            NiuFrames.buildConfig485(VoltageLevel.V60, CurrentCode.A45),
+        )
+    }
+
+    @Test
+    fun 泛化485帧_72V加45Ah_与朋友助手实测成功帧一致() {
+        // 助手日志多条:…87 05 0C 26
+        assertArrayEquals(
+            hx("67 84 85 59 11 12 76 99 61 22 92 43 23 54 45 39 87 05 0C 26"),
+            NiuFrames.buildConfig485(VoltageLevel.V72, CurrentCode.A45),
+        )
+    }
+
+    @Test
+    fun 电流码对照表_与教程一致() {
+        // 26安=03,35安=08,38安=06,45安=0C,48安=07(查表值,非算术)
+        assertEquals(0x03, CurrentCode.fromAh(26)!!.code)
+        assertEquals(0x08, CurrentCode.fromAh(35)!!.code)
+        assertEquals(0x06, CurrentCode.fromAh(38)!!.code)
+        assertEquals(0x0C, CurrentCode.fromAh(45)!!.code)
+        assertEquals(0x07, CurrentCode.fromAh(48)!!.code)
+        assertNull(CurrentCode.fromAh(20))
     }
 
     @Test
@@ -72,7 +104,6 @@ class NiuProtocolTest {
 
     @Test
     fun 握手帧未配置时返回null() {
-        // 视频素材未截取到握手帧,占位不编造
         assertNull(NiuFrames.buildHandshake(NiuProtocolFamily.UART_SINGLE_WIRE))
         assertNull(NiuFrames.buildHandshake(NiuProtocolFamily.RS485))
     }
@@ -82,9 +113,20 @@ class NiuProtocolTest {
         for (family in NiuProtocolFamily.entries) {
             for (level in VoltageLevel.entries) {
                 val r = NiuFrameParser.parse(NiuFrames.buildSetVoltage(family, level))
-                assertEquals(NiuFrameParser.Result.VoltageFrame(family, level), r)
+                // 485 帧解析带出默认电流码 26Ah
+                val cur = if (family == NiuProtocolFamily.RS485) CurrentCode.A26 else null
+                assertEquals(NiuFrameParser.Result.VoltageFrame(family, level, cur), r)
             }
         }
+    }
+
+    @Test
+    fun 解析器容错识别表外电流码() {
+        // 72V + 表外电流码 0x0D:头/尾匹配即应识别为 485·72V(电流码未知标 null)
+        val frame = NiuFrames.buildConfig485(VoltageLevel.V72, CurrentCode.A45).copyOf()
+        frame[18] = 0x0D
+        val r = NiuFrameParser.parse(frame)
+        assertEquals(NiuFrameParser.Result.VoltageFrame(NiuProtocolFamily.RS485, VoltageLevel.V72, null), r)
     }
 
     @Test
@@ -97,8 +139,14 @@ class NiuProtocolTest {
 
     @Test
     fun describe_输出可读描述() {
-        val frame = NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60)
-        assertEquals("串口·设置60V", NiuFrameParser.describe(frame))
+        assertEquals(
+            "串口·设置60V",
+            NiuFrameParser.describe(NiuFrames.buildSetVoltage(NiuProtocolFamily.UART_SINGLE_WIRE, VoltageLevel.V60)),
+        )
+        assertEquals(
+            "485·配置60V/45Ah",
+            NiuFrameParser.describe(NiuFrames.buildConfig485(VoltageLevel.V60, CurrentCode.A45)),
+        )
     }
 
     @Test
@@ -112,7 +160,6 @@ class NiuProtocolTest {
 
     @Test
     fun HexCodec_奇数长度自动前补0() {
-        // 参考APP行为:手动输入奇数位自动前补0("ABC" -> "0ABC")
         assertArrayEquals(byteArrayOf(0x0A, 0xBC.toByte()), HexCodec.fromHex("ABC"))
         assertEquals("0A BC", HexCodec.toHex(HexCodec.fromHex("abc")))
     }

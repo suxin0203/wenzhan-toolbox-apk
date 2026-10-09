@@ -86,6 +86,14 @@ object AppStore {
         get() = sp.getString("remoteConfigJson", null)
         set(v) = sp.edit().putString("remoteConfigJson", v).apply()
 
+    /**
+     * 待处理的强制更新(update 对象 JSON):一旦拉到 forceUpdate 且需升级就持久化,
+     * 断网/清缓存也无法绕过;本地升级追上远程版本后自动清除。
+     */
+    var forcedUpdateJson: String?
+        get() = sp.getString("forcedUpdateJson", null)
+        set(v) = sp.edit().putString("forcedUpdateJson", v).apply()
+
     /** 远程配置地址：空 = 默认 mock 地址 */
     var configUrl: String
         get() = sp.getString("configUrl", "") ?: ""

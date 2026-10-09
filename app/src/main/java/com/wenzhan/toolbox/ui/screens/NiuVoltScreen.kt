@@ -26,7 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -79,6 +79,7 @@ import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.CardBg2
 import com.wenzhan.toolbox.ui.theme.Dim
+import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
@@ -460,10 +461,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         // ================= ① 连接车辆 =================
-        Card(
+        OutlinedCard(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardBg),
-            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -560,10 +561,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         // ================= ② 车型与电压 =================
-        Card(
+        OutlinedCard(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardBg),
-            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
                 Text("② 选择方案并发送", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
@@ -646,7 +647,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .border(
                                         1.dp,
-                                        if (selected) Acc else Color(0x1AFFFFFF),
+                                        if (selected) Acc else Line,
                                         RoundedCornerShape(8.dp),
                                     )
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -667,10 +668,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         // ================= 更多(其他功能/日志/开发者模式) =================
-        Card(
+        OutlinedCard(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardBg),
-            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
         ) {
             Column(Modifier.padding(14.dp)) {
                 Row(
@@ -711,7 +712,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                         },
                                         enabled = connState == BleConnState.SERVICE_DISCOVERED,
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Txt),
-                                        border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                                        border = BorderStroke(1.dp, Line),
                                         modifier = Modifier.weight(1f),
                                     ) { Text(cmd.label, fontSize = 11.sp) }
                                 }
@@ -735,7 +736,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                     },
                                     enabled = connState == BleConnState.SERVICE_DISCOVERED,
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Txt),
-                                    border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                                    border = BorderStroke(1.dp, Line),
                                 ) { Text("容量 ${cap.label}", fontSize = 11.sp) }
                             }
                         }
@@ -1040,7 +1041,7 @@ private fun SchemeCard(
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (selected) Acc else Color(0x1AFFFFFF),
+                if (selected) Acc else Line,
                 RoundedCornerShape(12.dp),
             )
             .background(if (selected) Acc.copy(alpha = 0.08f) else Color.Transparent)

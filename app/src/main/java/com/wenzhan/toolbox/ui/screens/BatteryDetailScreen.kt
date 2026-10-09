@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,7 +63,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             return@Column
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(20.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("智霸锂电${if (snap.typeName.isNotEmpty()) " · " + snap.typeName else ""}", color = Mut, fontSize = 12.sp)
@@ -90,7 +90,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Text("单体电压 · ${snap.cells.size} 串", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp)) {
                 if (snap.cells.isEmpty()) {
                     Text("无单体数据", color = Mut, fontSize = 12.sp)
@@ -137,7 +137,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             val context = androidx.compose.ui.platform.LocalContext.current
             val coordText = snap.lat?.let { BatteryFormat.coordText(lng, it) }
                 ?: String.format(java.util.Locale.US, "%.6f", lng)
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(14.dp)) {
+            OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
                     Text("上次定位", color = Mut, fontSize = 11.sp)
                     Spacer(Modifier.height(7.dp))
@@ -178,7 +178,7 @@ private fun KvRow(k: String, v: String) {
 
 @Composable
 private fun ParamCell(modifier: Modifier, value: String, label: String, unit: String = "") {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(13.dp)) {
+    OutlinedCard(modifier, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White); Text(unit, fontSize = 10.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
             Text(label, fontSize = 10.sp, color = Mut)
@@ -196,6 +196,7 @@ private fun freshnessLabel(reportTime: Long): String {
     }
 }
 
+@Composable
 private fun freshnessColor(reportTime: Long): Color = when {
     reportTime == 0L -> Mut
     java.util.concurrent.TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - reportTime) <= 5 -> Acc

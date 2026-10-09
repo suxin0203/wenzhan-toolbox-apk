@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,7 +93,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
 
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(20.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${AppStore.lockName} · 管理员密码已加密保存", color = Mut, fontSize = 11.5.sp)
@@ -141,7 +141,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Text("序号管理", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 if (managerPwd.isEmpty()) {
                     Text("首次使用：设置管理员密码（6-12 位数字，与门锁小程序一致）", color = Mut, fontSize = 11.5.sp)
@@ -190,7 +190,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Text("最近记录", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                 val arr = runCatching { JSONArray(history) }.getOrDefault(JSONArray())
                 if (arr.length() == 0) Text("暂无记录", color = Mut, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))

@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -45,8 +45,10 @@ import com.wenzhan.toolbox.core.remote.RemoteConfigRepository
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.CardBg2
 import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
 import java.util.concurrent.TimeUnit
 
@@ -119,7 +121,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
 
             if (disabled) {
                 // 远程禁用：整页替换为禁用视图
-                Card(colors = CardDefaults.cardColors(containerColor = Bad.copy(alpha = 0.12f)), shape = RoundedCornerShape(20.dp)) {
+                OutlinedCard(colors = CardDefaults.cardColors(containerColor = Bad.copy(alpha = 0.12f)), shape = RoundedCornerShape(16.dp)) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -141,9 +143,9 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
             val notLoggedIn = state.expired || state.error == "未登录"
             val noSn = !notLoggedIn && state.error == "未设置电池 SN"
             if (notLoggedIn || noSn) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CardBg2),
-                    shape = RoundedCornerShape(22.dp)
+                OutlinedCard(
+                    colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 18.dp),
@@ -178,9 +180,9 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
             val snap = state.snapshot
             val pct = snap?.volume ?: 0
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardBg2),
-                shape = RoundedCornerShape(22.dp)
+            OutlinedCard(
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Column(Modifier.padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -189,8 +191,8 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                     }
                     if (snap == null) {
                         // 首次无数据：骨架占位
-                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF39414F))
-                        Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0x12FFFFFF), RoundedCornerShape(5.dp)))
+                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
+                        Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                             Box(Modifier.height(7.dp).width(7.dp).background(Mut, CircleShape))
                             Text("  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉或点右上角刷新"}",
@@ -209,7 +211,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenSettings: () -> Unit) {
                             color = pctColor,
                             modifier = Modifier.padding(top = 6.dp)
                         )
-                        Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0x12FFFFFF), RoundedCornerShape(5.dp))) {
+                        Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp))) {
                             Box(
                                 Modifier.fillMaxWidth(pct.coerceIn(0, 100) / 100f).height(10.dp)
                                     .background(pctColor, RoundedCornerShape(5.dp))
@@ -348,7 +350,7 @@ private fun HomeTopBar() {
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .background(Color(0x0AFFFFFF), RoundedCornerShape(7.dp))
+                        .background(Txt.copy(alpha = 0.06f), RoundedCornerShape(7.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -414,7 +416,7 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
 
 @Composable
 private fun KeyCard(modifier: Modifier, value: String, unit: String, label: String, stateColor: Color?) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF12161F)), shape = RoundedCornerShape(13.dp)) {
+    OutlinedCard(modifier, colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = stateColor ?: Color.White)

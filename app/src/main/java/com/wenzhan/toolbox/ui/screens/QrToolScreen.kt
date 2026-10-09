@@ -25,7 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -151,7 +151,7 @@ fun QrToolScreen(onBack: () -> Unit) {
         // 生成
         Text("生成二维码", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 OutlinedTextField(
                     value = input,
@@ -175,7 +175,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                 }
                 qr?.let { bmp ->
                     Spacer(Modifier.height(12.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = UiColor.White), shape = RoundedCornerShape(14.dp)) {
+                    OutlinedCard(colors = CardDefaults.cardColors(containerColor = UiColor.White), shape = RoundedCornerShape(16.dp)) {
                         Image(
                             bmp.asImageBitmap(),
                             contentDescription = "二维码",
@@ -191,7 +191,7 @@ fun QrToolScreen(onBack: () -> Unit) {
         // 扫码 / 图片识别
         Text("识别二维码", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(16.dp)) {
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -214,7 +214,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                 }
                 scanResult?.let { result ->
                     Spacer(Modifier.height(10.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = CardBg2), shape = RoundedCornerShape(12.dp)) {
+                    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("识别结果", color = Mut, fontSize = 11.sp)

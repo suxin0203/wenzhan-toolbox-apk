@@ -1,6 +1,10 @@
 package com.wenzhan.toolbox.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,20 +33,21 @@ import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
+import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 
 @Composable
 fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card(
+            OutlinedCard(
                 Modifier.weight(1f).height(128.dp).clickable { onOpenNiu() },
-                colors = CardDefaults.cardColors(containerColor = CardBg),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color(0x33F0B04D)),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Line),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("⚡", fontSize = 22.sp, color = Color(0xFFF0B04D))
+                    androidx.compose.material3.Icon(Icons.Outlined.Bolt, null, tint = Acc, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(6.dp))
                     Text("小牛调压", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(4.dp))
@@ -53,14 +59,14 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                     )
                 }
             }
-            Card(
+            OutlinedCard(
                 Modifier.weight(1f).height(128.dp).clickable { onOpenQr() },
-                colors = CardDefaults.cardColors(containerColor = CardBg),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color(0x3335D9B8)),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Line),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("▤", fontSize = 22.sp, color = Acc)
+                    androidx.compose.material3.Icon(Icons.Outlined.QrCode2, null, tint = Acc, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(6.dp))
                     Text("二维码工具", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(4.dp))
@@ -70,13 +76,13 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card(
+            OutlinedCard(
                 Modifier.weight(1f).height(128.dp).clickable { onOpenLock() },
-                colors = CardDefaults.cardColors(containerColor = CardBg),
-                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(16.dp),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("▣", fontSize = 22.sp, color = Color(0xFF7A8CFF))
+                    androidx.compose.material3.Icon(Icons.Outlined.Lock, null, tint = Acc, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(6.dp))
                     Text("门锁临时密码", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Spacer(Modifier.height(4.dp))
@@ -88,11 +94,11 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                     )
                 }
             }
-            Card(
+            OutlinedCard(
                 Modifier.weight(1f).height(128.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Color(0x1AFFFFFF)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Line),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text("＋", fontSize = 22.sp, color = Dim)

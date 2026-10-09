@@ -18,7 +18,7 @@ android {
         // 远程升级判定：mock 接口 update.versionCode 填「最新包的打包日期」，大于设备上的就弹升级。
         val d = LocalDate.now()
         versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
-        versionName = "0.5.6"
+        versionName = "0.6.0"
     }
 
     buildTypes {
@@ -52,6 +52,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.biometric:biometric:1.1.0")

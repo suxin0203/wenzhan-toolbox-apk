@@ -119,16 +119,10 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showTokenDialog = true },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("token 登录") }
-                    OutlinedButton(
-                        onClick = { showSmsDialog = true },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("短信登录") }
-                }
+                Button(
+                    onClick = { showSmsDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("短信登录") }
                 Text("仅支持智霸锂电；失效自动判定：接口返回 code 4001 / 3", color = Mut, fontSize = 10.5.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
@@ -273,7 +267,10 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     }
 
     if (showTokenDialog) {
-        TokenLoginDialog(onDismiss = { showTokenDialog = false; message = "" })
+        TokenLoginDialog(
+            onDismiss = { showTokenDialog = false; message = "" },
+            onSwitchToSms = { showTokenDialog = false; showSmsDialog = true },
+        )
     }
     if (showSmsDialog) {
         SmsLoginDialog(
@@ -283,7 +280,8 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 tokenSet = true
                 message = "短信登录成功，已刷新数据"
                 BatteryRepository.refresh()
-            }
+            },
+            onSwitchToToken = { showSmsDialog = false; showTokenDialog = true },
         )
     }
 }

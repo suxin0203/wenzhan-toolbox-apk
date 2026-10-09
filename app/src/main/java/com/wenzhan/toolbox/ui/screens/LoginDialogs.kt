@@ -61,7 +61,7 @@ private fun ZhibaOnlyNotice() {
 }
 
 @Composable
-fun TokenLoginDialog(onDismiss: () -> Unit) {
+fun TokenLoginDialog(onDismiss: () -> Unit, onSwitchToSms: (() -> Unit)? = null) {
     var text by remember { mutableStateOf(AppStore.token) }
     var mobile by remember { mutableStateOf(AppStore.loginMobile) }
     var msg by remember { mutableStateOf("") }
@@ -96,6 +96,15 @@ fun TokenLoginDialog(onDismiss: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     Text(msg, color = Bad, fontSize = 11.5.sp)
                 }
+                if (onSwitchToSms != null) {
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    ) {
+                        TextButton(onClick = onSwitchToSms) { Text("返回短信登录", fontSize = 11.5.sp, color = Mut) }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -116,7 +125,7 @@ fun TokenLoginDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit) {
+fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchToToken: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var mobile by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -173,6 +182,15 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit) {
                 if (status.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 11.5.sp)
+                }
+                if (onSwitchToToken != null) {
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                    ) {
+                        TextButton(onClick = onSwitchToToken) { Text("其他登录方式（token）", fontSize = 11.5.sp, color = Mut) }
+                    }
                 }
             }
         },

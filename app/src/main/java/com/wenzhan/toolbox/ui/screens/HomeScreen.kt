@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -210,14 +211,25 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                             pct <= 30 -> Warn
                             else -> Acc
                         }
-                        Text(
-                            "$pct%",
-                            fontSize = 132.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = pctColor,
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                        // 谷歌风格：首次入场数字逐渐缩小落位
+                        val pctIntro = remember { androidx.compose.animation.core.Animatable(1.45f) }
+                        LaunchedEffect(Unit) {
+                            pctIntro.animateTo(
+                                1f,
+                                androidx.compose.animation.core.spring(
+                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                                ),
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().scale(pctIntro.value),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text("$pct", fontSize = 150.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 150.sp)
+                            Text("%", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 34.dp, start = 4.dp))
+                        }
                         // 谷歌风格：电量进度平滑过渡
                         val animatedPct by animateFloatAsState(
                             targetValue = pct.coerceIn(0, 100) / 100f,
@@ -247,28 +259,39 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     temp >= 45 -> Warn
                     else -> Acc
                 }
-                KeyCard(Modifier.weight(1f), snap?.let { BatteryFormat.tempC(it.temp) } ?: "--", "°C", "电芯温度", tempColor)
-                val diff = snap?.diffMv ?: -1
+                KeyCard(Modifier.weight(1f), temp, 0, "°C", "电芯温度", tempColor)
+                val diff = snap?.diffMv?.toDouble()
                 KeyCard(
                     Modifier.weight(1f),
-                    if (diff >= 0) "$diff" else "--",
-                    "mV", "单体压差",
-                    stateColor = if (diff < 0) null else when {
+                    diff,
+                    0, "mV", "单体压差",
+                    stateColor = if (diff == null) null else when {
                         diff < 20 -> Acc
                         diff < 100 -> Warn
                         else -> Bad
                     }
                 )
-                KeyCard(Modifier.weight(1f), snap?.let { BatteryFormat.voltageV(it.voltage) } ?: "--", "V", "总电压", null)
+                val voltNum = snap?.let { BatteryFormat.voltageV(it.voltage).toDoubleOrNull() }
+                KeyCard(Modifier.weight(1f), voltNum, 0, "V", "总电压", Acc) // 总电压统一主题色
             }
 
             // 第三级合并为一行轻文本，不再用卡片
             Spacer(Modifier.height(12.dp))
-            Text(
-                "电流 ${snap?.let { BatteryFormat.currentA(it.current) } ?: "--"}A   ·   " +
-                    "SOH ${snap?.soh ?: "--"}%   ·   循环 ${snap?.cycle ?: "--"} 次   ·   容量 ${snap?.let { BatteryFormat.capacityAh(it.capacity) } ?: "--"}Ah",
-                fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("电流 ", fontSize = 11.5.sp, color = Mut)
+                if (snap == null) {
+                    Text("--A · SOH --% · 循环 -- 次 · 容量 --Ah", fontSize = 11.5.sp, color = Mut)
+                } else {
+                    AnimatedNumText(BatteryFormat.currentANum(snap.current).let { if (it.isNaN()) 0.0 else it }, 1, 11.5.sp, FontWeight.SemiBold, Txt)
+                    Text("A · SOH ", fontSize = 11.5.sp, color = Mut)
+                    AnimatedNumText((snap.soh.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
+                    Text("% · 循环 ", fontSize = 11.5.sp, color = Mut)
+                    AnimatedNumText((snap.cycle.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
+                    Text(" 次 · 容量 ", fontSize = 11.5.sp, color = Mut)
+                    AnimatedNumText((BatteryFormat.capacityAh(snap.capacity).toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
+                    Text("Ah", fontSize = 11.5.sp, color = Mut)
+                }
+            }
 
             Spacer(Modifier.height(14.dp))
             Button(onClick = onOpenDetail, modifier = Modifier.fillMaxWidth()) {
@@ -458,15 +481,43 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
 }
 
 @Composable
-private fun KeyCard(modifier: Modifier, value: String, unit: String, label: String, stateColor: Color?) {
+private fun KeyCard(modifier: Modifier, value: Double?, decimals: Int, unit: String, label: String, stateColor: Color?) {
     OutlinedCard(modifier, colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = stateColor ?: Txt)
+                if (value == null) {
+                    Text("--", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dim)
+                } else {
+                    AnimatedNumText(value, decimals, 20.sp, FontWeight.Bold, stateColor ?: Txt)
+                }
                 Text(unit, fontSize = 11.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
             }
             Text(label, fontSize = 10.5.sp, color = Mut)
         }
     }
+}
+
+/** 数字滚动：目标值变化时从当前值平滑渐变（首次从 0 滚起）。 */
+@Composable
+private fun AnimatedNumText(
+    target: Double,
+    decimals: Int,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontWeight: FontWeight,
+    color: Color,
+) {
+    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(target) {
+        anim.animateTo(
+            target.toFloat(),
+            androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        )
+    }
+    Text(
+        "%.${decimals}f".format(anim.value),
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        color = color,
+    )
 }
 

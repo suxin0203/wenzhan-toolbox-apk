@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -240,7 +242,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         // ===== 关于 =====
         SectionLabel("关于")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("当前版本", color = Mut, fontSize = 12.sp)
                     Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 12.sp)
@@ -249,10 +251,34 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                     Text("数据来源", color = Mut, fontSize = 12.sp)
                     Text("智霸锂电官方接口（只读）", color = Txt, fontSize = 12.sp)
                 }
+                Spacer(Modifier.height(14.dp))
+                // 作者信息
+                Text("作者 suxin0203", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "个人自用工具。门锁密码离线生成；请勿泄露 token 与管理员密码。",
-                    color = Mut, fontSize = 10.5.sp, lineHeight = 15.sp,
-                    modifier = Modifier.padding(top = 6.dp)
+                    "GitHub",
+                    fontSize = 11.5.sp,
+                    color = Acc,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/suxin0203"))
+                            )
+                        }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                // 公众号二维码
+                Text("扫码关注公众号", color = Mut, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.wenzhan.toolbox.R.drawable.about_wechat_qr),
+                    contentDescription = "公众号二维码",
+                    modifier = Modifier
+                        .size(168.dp)
+                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .padding(6.dp),
                 )
             }
         }

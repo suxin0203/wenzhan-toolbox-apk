@@ -59,6 +59,8 @@ class BatteryMonitorService : Service() {
             }
         )
         startForegroundCompat()
+        // 立即发一条当前状态通知，不等首轮网络数据（启动到首包可能十几秒）
+        updateNotification(BatteryRepository.state.value)
         scope.launch {
             BatteryRepository.state.collect { updateNotification(it) }
         }

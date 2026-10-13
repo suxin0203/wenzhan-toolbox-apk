@@ -197,12 +197,12 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     }
                     if (snap == null) {
                         // 首次无数据：骨架占位
-                        Text("--", fontSize = 96.sp, fontWeight = FontWeight.Bold, color = Dim)
+                        Text("--", fontSize = 132.sp, fontWeight = FontWeight.Bold, color = Dim, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                             Box(Modifier.height(7.dp).width(7.dp).background(Mut, CircleShape))
                             Text("  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉或点右上角刷新"}",
-                                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Color.White else Mut)
+                                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Txt else Mut)
                         }
                     } else {
                         val pctColor = when {
@@ -212,10 +212,11 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         }
                         Text(
                             "$pct%",
-                            fontSize = 96.sp,
+                            fontSize = 132.sp,
                             fontWeight = FontWeight.Bold,
                             color = pctColor,
-                            modifier = Modifier.padding(top = 6.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         // 谷歌风格：电量进度平滑过渡
                         val animatedPct by animateFloatAsState(
@@ -366,7 +367,14 @@ private fun HomeTopBar() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("锂电池", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
+        Text(
+            (BatteryRepository.state.value.snapshot?.typeName
+                ?.takeIf { it.isNotBlank() }
+                ?.let { "智霸$it" }) ?: "智霸锂电",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = Txt,
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 编号未设置时不显示（新装 APP 不预置任何真实编号）
             if (AppStore.batterySn.isNotBlank()) {
@@ -454,7 +462,7 @@ private fun KeyCard(modifier: Modifier, value: String, unit: String, label: Stri
     OutlinedCard(modifier, colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = stateColor ?: Color.White)
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = stateColor ?: Txt)
                 Text(unit, fontSize = 11.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
             }
             Text(label, fontSize = 10.5.sp, color = Mut)

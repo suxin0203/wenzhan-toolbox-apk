@@ -66,12 +66,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     val overlayOn by CapsuleOverlayService.running.collectAsStateWithLifecycle()
     var capsuleSize by remember { mutableStateOf(AppStore.capsuleSize) }
     var overlayPermissionHint by remember { mutableStateOf(false) }
-    var debugOpen by remember { mutableStateOf(false) }
-    var configUrlText by remember { mutableStateOf(AppStore.configUrl) }
-    LaunchedEffect(configUrlText) {
-        kotlinx.coroutines.delay(400)
-        if (configUrlText != AppStore.configUrl) AppStore.configUrl = configUrlText
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
@@ -207,29 +201,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                     }
                     Text("›", color = Mut, fontSize = 16.sp)
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Line)
-                Row(
-                    Modifier.fillMaxWidth().clickable { debugOpen = !debugOpen }.padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("开发者选项", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("远程配置地址覆盖（仅排查用）", color = Mut, fontSize = 11.sp)
-                    }
-                    Text(if (debugOpen) "▴" else "▾", color = Mut, fontSize = 12.sp)
-                }
-                if (debugOpen) {
-                    androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = configUrlText,
-                            onValueChange = { configUrlText = it.trim() },
-                            label = { Text("配置地址，留空用默认") },
-                            singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = Txt),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+
             }
         }
 

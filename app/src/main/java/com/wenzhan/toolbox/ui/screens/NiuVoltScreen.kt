@@ -147,6 +147,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     val logs = remember { mutableStateListOf<FrameLog>() }
     var message by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<PendingSend?>(null) }
+    // 发送成功后的等待期：车机约 5~10 秒才显示调压结果，避免用户以为失败
+    var awaitingCar by remember { mutableStateOf(0) } // 0=无 1=等待中
     var scanJob by remember { mutableStateOf<Job?>(null) }
 
     // ---- 方案:一(485,主流) / 二(串口,一线通) ----

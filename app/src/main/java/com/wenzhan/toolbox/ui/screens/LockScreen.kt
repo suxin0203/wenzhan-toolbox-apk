@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
+import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Warn
 import kotlinx.coroutines.delay
@@ -101,7 +103,14 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                     Text("下一序号 $nextIndex", color = Warn, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(shownPwd, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Txt, letterSpacing = 4.sp)
+                Text(
+                    shownPwd,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Txt,
+                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                )
                 if (copiedLeft > 0) {
                     Spacer(Modifier.height(6.dp))
                     Text("已复制 · ${copiedLeft}s 后自动清除", color = Warn, fontSize = 11.5.sp)
@@ -205,11 +214,39 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                                 fontSize = 10.5.sp, color = Mut
                             )
                         }
-                        Text(
-                            if (item.optBoolean("used")) "已使用" else "有效",
-                            color = if (item.optBoolean("used")) Mut else Warn,
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold
-                        )
+                        val status = when {
+                            item.optString("status").isNotEmpty() -> item.optString("status")
+                            item.optBoolean("used") -> "used" // 兼容旧数据
+                            else -> ""
+                        }
+                        if (status.isEmpty()) {
+                            Row {
+                                Text(
+                                    "✓已使用",
+                                    color = Acc, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        item.put("status", "used")
+                                        arr.put(i, item)
+                                        AppStore.lockHistory = arr.toString()
+                                        history = arr.toString()
+                                    }.padding(horizontal = 6.dp, vertical = 4.dp),
+                                )
+                                Text(
+                                    "✗无效",
+                                    color = Mut, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        item.put("status", "invalid")
+                                        arr.put(i, item)
+                                        AppStore.lockHistory = arr.toString()
+                                        history = arr.toString()
+                                    }.padding(horizontal = 6.dp, vertical = 4.dp),
+                                )
+                            }
+                        } else if (status == "used") {
+                            Text("已使用", color = Acc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("无效", color = Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -231,6 +268,7 @@ private fun generate(managerPwd: String, nextIndex: Int, context: Context, onDon
         .put("count", nextIndex)
         .put("time", SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date()))
         .put("used", false)
+        .put("status", "")
     val newArr = JSONArray()
     newArr.put(item)
     for (i in 0 until minOf(arr.length(), 19)) newArr.put(arr.getJSONObject(i))

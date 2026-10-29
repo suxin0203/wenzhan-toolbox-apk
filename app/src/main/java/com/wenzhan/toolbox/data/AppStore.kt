@@ -86,6 +86,11 @@ object AppStore {
         get() = sp.getString("themeMode", "system") ?: "system"
         set(v) { sp.edit().putString("themeMode", v).commit() }
 
+    /** 蓝牙电显：已绑定电池编号列表（JSON 数组 of 大写字符串） */
+    var bleBatteryCodes: String
+        get() = sp.getString("bleBatteryCodes", "[]") ?: "[]"
+        set(v) = sp.edit().putString("bleBatteryCodes", v).apply()
+
     var capsuleSize: String
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()

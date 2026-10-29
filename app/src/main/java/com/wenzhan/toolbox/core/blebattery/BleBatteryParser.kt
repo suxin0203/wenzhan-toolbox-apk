@@ -1,0 +1,55 @@
+package com.wenzhan.toolbox.core.blebattery
+
+/**
+ * 智霸/小哈系电池 BLE 广播名解析（无连接，纯设备名协议）。
+ *
+ * 协议：设备名 = 电池唯一编号 + "SOC" + 三位电量百分比（000-100，不足补 0）
+ * 示例：B300DEMO00000ASOC079 → 编号 B300DEMO00000A，电量 79%
+ *
+ * 容错约定：
+ * - 编号比较大小写不敏感（统一按大写返回，避免用户手输大小写不一致绑定失败）
+ * - SOC 必须恰好 3 位数字且数值 0-100，多一位/少一位/非数字一律拒绝
+ */
+object BleBatteryParser {
+
+    data class Parsed(val code: String, val soc: Int)
+
+    private val SOC_RANGE = 0..100
+
+    /**
+     * 判定 [name] 是否为指定编号 [code] 的电池广播，是则返回解析结果。
+     * 编号允许出现在品牌前缀之后（如小哈：HBB8903412399SOC098，编号 8903412399），
+     * 故按「名字含编号且编号后紧跟 SOC」匹配。
+     */
+    fun parseBattery(name: String?, code: String): Parsed? {
+        if (name.isNullOrBlank() || code.isBlank()) return null
+        val n = normalize(name)
+        val c = normalize(code)
+        val idx = n.indexOf(c)
+        if (idx < 0) return null
+        val tail = n.substring(idx + c.length)
+        if (!tail.startsWith("SOC")) return null
+        return tailToParsed(tail.substring(3))?.let { Parsed(c, it) }
+    }
+
+    /**
+     * 从任意广播名提取电池候选（编号未知时的反向绑定用）。
+     * 取最后一个 "SOC" 分隔（编号本身理论上不含 SOC，防御性取末位）。
+     */
+    fun extractCandidate(name: String?): Parsed? {
+        if (name.isNullOrBlank()) return null
+        val n = normalize(name)
+        val idx = n.lastIndexOf("SOC")
+        if (idx <= 0) return null // 没有编号部分或 SOC 开头的裸名，拒绝
+        return tailToParsed(n.substring(idx + 3))?.let { Parsed(n.substring(0, idx), it) }
+    }
+
+    private fun tailToParsed(tailAfterSoc: String): Int? {
+        if (tailAfterSoc.length != 3) return null
+        if (!tailAfterSoc.all { it.isDigit() }) return null
+        val soc = tailAfterSoc.toInt()
+        return if (soc in SOC_RANGE) soc else null
+    }
+
+    private fun normalize(s: String): String = s.trim().uppercase()
+}

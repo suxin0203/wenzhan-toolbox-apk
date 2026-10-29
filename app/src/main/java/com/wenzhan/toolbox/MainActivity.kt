@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         AppStore.init(applicationContext)
         RequestLog.init(applicationContext)
         NiuBleLog.init(java.io.File(applicationContext.filesDir, "logs"))
+        com.wenzhan.toolbox.core.blebattery.BatteryBleLog.init(java.io.File(applicationContext.filesDir, "ble_logs"))
         // 恢复上次选择的主题模式（默认 system 跟随系统）
         AppTheme.mode = AppStore.themeMode
         if (Build.VERSION.SDK_INT >= 33) {

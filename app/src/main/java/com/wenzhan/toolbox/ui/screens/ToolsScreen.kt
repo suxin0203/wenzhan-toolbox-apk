@@ -7,6 +7,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.foundation.layout.width
+import com.wenzhan.toolbox.ui.theme.Warn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Lock
@@ -60,7 +63,7 @@ private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): 
 }
 
 @Composable
-fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
+fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit, onOpenBleBattery: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedCard(
@@ -118,17 +121,26 @@ fun ToolsScreen(onOpenLock: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                 }
             }
             OutlinedCard(
-                Modifier.weight(1f).height(128.dp),
+                Modifier.weight(1f).height(128.dp).pressClick { onOpenBleBattery() },
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, Line),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("＋", fontSize = 22.sp, color = Dim)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(Icons.Outlined.Bluetooth, null, tint = Acc, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("内测", fontSize = 9.sp, color = Warn, fontWeight = FontWeight.Bold)
+                    }
                     Spacer(Modifier.height(6.dp))
-                    Text("后续小工具预留位", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Dim)
+                    Text("蓝牙电显", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
-                    Text("敬请期待", fontSize = 11.sp, color = Dim)
+                    Text(
+                        "智霸电池广播读电\n无需连接 · 内测",
+                        fontSize = 11.sp,
+                        color = Mut,
+                        lineHeight = 16.sp,
+                    )
                 }
             }
         }

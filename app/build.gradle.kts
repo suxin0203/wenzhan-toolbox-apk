@@ -18,7 +18,7 @@ android {
         // 远程升级判定：mock 接口 update.versionCode 填「最新包的打包日期」，大于设备上的就弹升级。
         val d = LocalDate.now()
         versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
-        versionName = "0.6.4"
+        versionName = "0.6.5"
     }
 
     buildTypes {

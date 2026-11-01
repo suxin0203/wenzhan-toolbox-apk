@@ -25,13 +25,14 @@ import kotlinx.coroutines.flow.SharedFlow
  */
 class BatteryBleScanner(private val context: Context) {
 
-    /** 每条广播一个事件（含非电池设备，UI 按需过滤）；soc/code 仅电池广播名解析成功时非空。 */
+    /** 每条广播一个事件（含非电池设备，UI 按需过滤）；soc/code 仅电池广播名解析成功时非空；timeMs 为广播到达时刻（UI 展示用，避免渲染时刻误导为"一直在刷新"）。 */
     data class RadioEvent(
         val rawName: String?,
         val mac: String,
         val rssi: Int,
         val soc: Int? = null,
         val code: String? = null,
+        val timeMs: Long = System.currentTimeMillis(),
     )
 
     private val _events = MutableSharedFlow<RadioEvent>(extraBufferCapacity = 1024)
@@ -106,9 +107,10 @@ class BatteryBleScanner(private val context: Context) {
             }
         }
         return try {
-            // 内测期不过滤：全收广播（日志全量留存周边设备名供离线分析），识别交给解析层
+            // 内测期不过滤：全收广播（日志全量留存周边设备名供离线分析），识别交给解析层。
+            // BALANCED：系统约 1s 批量回调一次——电量广播本来更新就慢，低延迟模式只会刷屏费电
             val settings = ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
                 .build()
             ad.bluetoothLeScanner?.startScan(null, settings, cb)
                 ?: return "蓝牙未就绪，请开关一次系统蓝牙后重试"

@@ -41,7 +41,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,8 +84,9 @@ fun BleBatteryScreen(onBack: () -> Unit) {
     val scanner = remember { BatteryBleScanner(context) }
     val scanning by scanner.scanning.collectAsState()
 
-    // 扫描到的全部广播：mac -> 最新事件
-    val radios = remember { mutableStateMapOf<String, BatteryBleScanner.RadioEvent>() }
+    // 原始缓冲：扫描回调只写这里（不触发重组）；渲染走下方节流快照，避免列表闪烁
+    val radios = remember { mutableMapOf<String, BatteryBleScanner.RadioEvent>() }
+    var snapshot by remember { mutableStateOf<Map<String, BatteryBleScanner.RadioEvent>>(emptyMap()) }
     var codes by remember { mutableStateOf(loadCodes()) }
     var codeInput by remember { mutableStateOf("") }
     var socFilterText by remember { mutableStateOf("") }
@@ -169,6 +169,13 @@ fun BleBatteryScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         scanner.events.collect { ev -> radios[ev.mac] = ev }
     }
+    // 渲染节流：每 1.5 秒取一次缓冲快照（广播回调比人眼需要的密得多）
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1500)
+            snapshot = radios.toMap()
+        }
+    }
     LaunchedEffect(Unit) {
         scanner.errors.collect { msg -> message = msg }
     }
@@ -182,12 +189,12 @@ fun BleBatteryScreen(onBack: () -> Unit) {
 
     // 电池广播分类：已绑定 / 未绑定（按品牌排序：智霸在前，信号强的在前）
     val socFilter = socFilterText.toIntOrNull()
-    val batteryEvents = radios.values.filter { it.code != null && it.soc != null }
+    val batteryEvents = snapshot.values.filter { it.code != null && it.soc != null }
     val bound = batteryEvents.filter { codes.contains(it.code!!.uppercase()) }
     val unbound = batteryEvents
         .filter { !codes.contains(it.code!!.uppercase()) }
         .filter { socFilter == null || it.soc == socFilter }
-        .sortedWith(compareBy({ if (brandOf(it.code!!) == "智霸") 0 else 1 }, { -it.rssi }))
+        .sortedWith(compareBy({ -(it.soc ?: 0) }, { if (brandOf(it.code!!) == "智霸") 0 else 1 }, { it.code!! }))
         .distinctBy { it.code } // 同一电池可能多个广播源（MAC 变化），按编号去重取最强信号
 
     Column(

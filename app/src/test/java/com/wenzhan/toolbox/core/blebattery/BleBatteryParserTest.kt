@@ -1,7 +1,9 @@
 package com.wenzhan.toolbox.core.blebattery
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 电池广播名解析：编号+SOC+三位电量（协议见 BleBatteryParser 注释）。 */
@@ -95,5 +97,28 @@ class BleBatteryParserTest {
     fun candidate_rejectsBadSocTail() {
         assertNull(BleBatteryParser.extractCandidate("ABC123SOC79"))     // 两位
         assertNull(BleBatteryParser.extractCandidate("ABC123SOC0799"))   // 四位
+    }
+
+    // ===== looksLikeBattery：宽松疑似识别（其他可能是电池折叠组）=====
+
+    @Test
+    fun loose_socWithWrongDigits_isSuspect() {
+        assertTrue(BleBatteryParser.looksLikeBattery("ABC123SOC79"))    // 两位
+        assertTrue(BleBatteryParser.looksLikeBattery("ABC123SOC0790")) // 四位
+    }
+
+    @Test
+    fun loose_validBattery_alsoMatches_uiExcludesByStrictParse() {
+        // 宽松识别对合法名同样返回 true；"排除严格可解析"由 UI 层 extractCandidate 完成
+        assertTrue(BleBatteryParser.looksLikeBattery("ABC123SOC079"))
+    }
+
+    @Test
+    fun loose_nonBatteryNames_rejected() {
+        assertFalse(BleBatteryParser.looksLikeBattery("Xiaomi 14"))
+        assertFalse(BleBatteryParser.looksLikeBattery("FreeBuds Pro"))
+        assertFalse(BleBatteryParser.looksLikeBattery("SOC079"))   // 无编号部分
+        assertFalse(BleBatteryParser.looksLikeBattery(null))
+        assertFalse(BleBatteryParser.looksLikeBattery("ABC123SOC")) // SOC 后无数字
     }
 }

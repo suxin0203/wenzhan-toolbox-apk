@@ -71,6 +71,30 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Spacer(Modifier.height(16.dp))
 
+        // ===== 账户(智霸锂电) =====
+        SectionLabel("账户")
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("智霸锂电登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("登录状态", color = Mut, fontSize = 12.sp)
+                    Text(
+                        if (tokenSet) {
+                            val m = AppStore.loginMobile
+                            // 与小程序同款脱敏：前3 + **** + 后4
+                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
+                            else "已登录 · ${AppStore.token.take(8)}…"
+                        } else "未登录",
+                        color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("登录/掉线重登在首页操作；仅支持智霸锂电，失效自动判定 code 4001 / 3", color = Mut, fontSize = 10.5.sp)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
         // ===== 外观 =====
         SectionLabel("外观")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
@@ -91,28 +115,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         )
                     }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        // ===== 账户 =====
-        SectionLabel("账户")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("登录状态", color = Mut, fontSize = 12.sp)
-                    Text(
-                        if (tokenSet) {
-                            val m = AppStore.loginMobile
-                            // 与小程序同款脱敏：前3 + **** + 后4
-                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
-                            else "已登录 · ${AppStore.token.take(8)}…"
-                        } else "未登录",
-                        color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("登录/掉线重登在首页操作；仅支持智霸锂电，失效自动判定 code 4001 / 3", color = Mut, fontSize = 10.5.sp)
             }
         }
 
@@ -218,10 +220,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("当前版本", color = Mut, fontSize = 12.sp)
                     Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 12.sp)
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("数据来源", color = Mut, fontSize = 12.sp)
-                    Text("智霸锂电官方接口（只读）", color = Txt, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 // 作者信息

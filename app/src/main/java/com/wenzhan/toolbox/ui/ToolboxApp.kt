@@ -47,6 +47,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.activity.ComponentActivity
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
 import com.wenzhan.toolbox.ui.screens.BleBatteryScreen
+import com.wenzhan.toolbox.ui.screens.ToolsMoreScreen
 import com.wenzhan.toolbox.ui.screens.HomeScreen
 import com.wenzhan.toolbox.ui.screens.LockScreen
 import com.wenzhan.toolbox.ui.screens.LogsScreen
@@ -136,13 +137,14 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             },
         ) {
             composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }) }
-            composable("tools") { ToolsScreen(onOpenLock = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }, onOpenBleBattery = { nav.navigate("bleBattery") }) }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }, onOpenBleBattery = { nav.navigate("bleBattery") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
             composable("bleBattery") { BleBatteryScreen(onBack = { nav.popBackStack() }) }
+            composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
         }
     }

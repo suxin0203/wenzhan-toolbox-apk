@@ -44,6 +44,21 @@ object BleBatteryParser {
         return tailToParsed(n.substring(idx + 3))?.let { Parsed(n.substring(0, idx), it) }
     }
 
+    /**
+     * 疑似电池（宽松识别）：名字含 "SOC" 且其后为 1-4 位数字，但未通过严格解析
+     * （如位数不对）。用于"其他可能是电池"折叠组的兼容性观察，不代表可读电量。
+     */
+    fun looksLikeBattery(name: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        val n = normalize(name)
+        val idx = n.lastIndexOf("SOC")
+        if (idx <= 0) return false
+        val tail = n.substring(idx + 3)
+        if (tail.isEmpty()) return false
+        val digits = tail.takeWhile { it.isDigit() }
+        return digits.length in 1..4
+    }
+
     private fun tailToParsed(tailAfterSoc: String): Int? {
         if (tailAfterSoc.length != 3) return null
         if (!tailAfterSoc.all { it.isDigit() }) return null

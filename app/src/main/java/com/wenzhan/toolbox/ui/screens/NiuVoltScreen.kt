@@ -68,7 +68,6 @@ import com.wenzhan.toolbox.core.niu.CapacityLevel
 import com.wenzhan.toolbox.core.niu.CurrentCode
 import com.wenzhan.toolbox.core.niu.ExtraCommand
 import com.wenzhan.toolbox.core.niu.HexCodec
-import com.wenzhan.toolbox.core.niu.MockBleClient
 import com.wenzhan.toolbox.core.niu.NiuBleLog
 import com.wenzhan.toolbox.core.niu.NiuDeviceFilter
 import com.wenzhan.toolbox.core.niu.NiuFrameParser
@@ -105,7 +104,7 @@ private const val VOLTAGE_MISMATCH_WARNING =
         "· 实际电池比档位高（如 72V 电池切 60V 档）→ 车机可能提示错误/警告代码 11；\n" +
         "· 实际电池比档位低（如 60V 电池切 72V 档）→ 仪表可能显示电压过低、电量进度条为零，" +
         "继续大电流骑行有烧毁控制器风险。\n" +
-        "请在车辆静止、电门关闭时操作；调错档位改回正确档位即可恢复。"
+        "请在车辆静止、电门开启(便于观察仪表)、不拧油门时操作；调错档位改回正确档位即可恢复。"
 
 /** 待确认的发送动作(调压/其他功能/容量共用一个确认弹窗)。 */
 private class PendingSend(
@@ -113,6 +112,7 @@ private class PendingSend(
     val protocol: String,
     val warning: String,
     val frame: () -> ByteArray,
+    val voltage: VoltageLevel? = null,
 )
 
 /** 必读弹窗每个应用进程只自动弹一次;之后点顶栏"必读"随时可看。 */
@@ -121,27 +121,18 @@ private var manualShownThisSession = false
 /**
  * 小牛快捷调压:步骤式布局。
  * ① 连接车辆(含连接测试) → ② 选方案(方案一 485 / 方案二 串口)与电压 → 更多(其他功能/日志/开发者模式)。
- * 蓝牙层:真实模式 RealBleClient(原生BLE) / 演示模式 MockBleClient,UI 只依赖 BleClient 接口。
+ * 蓝牙层:RealBleClient(原生BLE),仅真实模式。
  */
 @Composable
 fun NiuVoltScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // ---- 模式:默认真实模式(真机车机);可切回演示 ----
-    var realMode by remember { mutableStateOf(true) }
-    var showModeSwitch by remember { mutableStateOf(false) }
+    // ---- 模式:仅真实模式(真机车机) ----
     var btGranted by remember { mutableStateOf(false) }
 
-    val client = remember(realMode) {
-        if (realMode) RealBleClient(context.applicationContext) else MockBleClient()
-    }
+    val client = remember { RealBleClient(context.applicationContext) }
     val connState by client.state.collectAsState()
-    val simVoltage: VoltageLevel? = when (val c = client) {
-        is MockBleClient -> c.simulatedVoltage.collectAsState().value
-        else -> null
-    }
-
     var scanning by remember { mutableStateOf(false) }
     val devices = remember { mutableStateListOf<BleDevice>() }
     val logs = remember { mutableStateListOf<FrameLog>() }
@@ -154,6 +145,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     // ---- 方案:一(485,主流) / 二(串口,一线通) ----
     var scheme485 by remember { mutableStateOf(true) } // 默认方案一(485),无效再换方案二
     var currentCode by remember { mutableStateOf(CurrentCode.A26) }
+    var selectedVoltage by remember { mutableStateOf<VoltageLevel?>(null) }
     val family: NiuProtocolFamily = if (scheme485) NiuProtocolFamily.RS485 else NiuProtocolFamily.UART_SINGLE_WIRE
 
     // ---- 连接测试(成对 25 码指令,自动恢复) ----
@@ -172,8 +164,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     var customMsg by remember { mutableStateOf("") }
     var repeatCount by remember { mutableStateOf("1") }
     var repeatInterval by remember { mutableStateOf("300") }
-    var injectConnFail by remember { mutableStateOf(false) }
-    var injectWriteFail by remember { mutableStateOf(false) }
     var showManual by remember { mutableStateOf(!manualShownThisSession) }
 
     // 权限申请/授权后重扫的桥接(声明在前,赋值在各函数/launcher 之后)
@@ -203,7 +193,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 context.contentResolver.openOutputStream(u)?.use { os ->
                     val header = "小牛调压 BLE 诊断日志\n" +
                         "app=v${com.wenzhan.toolbox.BuildConfig.VERSION_NAME}(${com.wenzhan.toolbox.BuildConfig.VERSION_CODE}) " +
-                        "mode=${if (realMode) "real" else "demo"}\n" +
+                        "mode=real\n" +
                         "device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} " +
                         "android=${android.os.Build.VERSION.RELEASE} sdk=${android.os.Build.VERSION.SDK_INT}\n" +
                         "导出时间=${TIME_FMT.format(Date())}\n" +
@@ -237,7 +227,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
 
     fun startScan() {
         if (scanJob?.isActive == true) return
-        if (realMode && !ensureBtPermission()) {
+        if (!ensureBtPermission()) {
             scanning = false
             return
         }
@@ -307,15 +297,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     return@launch
                 }
             }
-            if (realMode) {
-                // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
-                message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
-            }
+            // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
+            message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
         }
     }
 
     /** 连接测试:发一对可逆的仪表 25 码指令(解除→恢复),验证写入链路且不影响骑行。
-     *  演示模式额外等待模拟 ACK;真实模式以 GATT 写入成功为准(部分车机从不回包,属正常)。 */
+     *  以 GATT 写入成功为准(部分车机从不回包,属正常)。 */
     fun runConnectionTest() {
         scope.launch {
             connTestRunning = true
@@ -329,7 +317,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             var failMsg = ""
             for ((cmd, name) in steps) {
                 val frame = NiuFrames.buildExtra(cmd)
-                val marker = System.currentTimeMillis()
                 val r = client.write(frame)
                 if (r.isFailure) {
                     failMsg = "$name 发送失败:${r.exceptionOrNull()?.message}"
@@ -338,23 +325,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     break
                 }
                 addLog(sent = true, text = "连接测试·$name", hex = HexCodec.toHex(frame))
-                if (!realMode) {
-                    // 演示模式:等待模拟 ACK 确认
-                    val gotOk = withTimeoutOrNull(3000) {
-                        while (lastAck?.first?.let { it > marker } != true) delay(50)
-                        lastAck?.second == true
-                    } ?: false
-                    if (!gotOk) {
-                        failMsg = "$name 未收到成功回包"
-                        NiuBleLog.e("CONN_TEST", "$name 无有效ACK")
-                        allOk = false
-                        break
-                    }
-                }
                 delay(150)
             }
             connTestResult = when {
-                allOk && realMode -> "✓ 指令写入成功(该车机不回包,属正常)"
+                allOk -> "✓ 指令写入成功(该车机不回包,属正常)"
                 allOk -> "✓ 双向通信正常(车辆已恢复原状)"
                 else -> "✗ $failMsg"
             }
@@ -384,21 +358,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         devices.clear()
     }
 
-    // 故障注入开关同步到模拟车机
-    LaunchedEffect(injectConnFail, injectWriteFail) {
-        val c = client
-        if (c is MockBleClient) {
-            c.injectConnectFail = injectConnFail
-            c.injectWriteFail = injectWriteFail
-        }
-    }
-
-    // 离开页面/切换模式:停止扫描并断开(真机接入后这里是释放 GATT 句柄的关键路径)
-    DisposableEffect(realMode) {
-        NiuBleLog.i("PAGE_OPEN", "进入小牛调压页(${if (realMode) "真实模式" else "演示模式"})")
-        if (realMode) {
-            ensureBtPermission()
-        }
+    // 离开页面:停止扫描并断开(真机接入后这里是释放 GATT 句柄的关键路径)
+    DisposableEffect(Unit) {
+        NiuBleLog.i("PAGE_OPEN", "进入小牛调压页")
+        ensureBtPermission()
         onDispose {
             scanJob?.cancel()
             NiuBleLog.i("PAGE_CLOSE", "离开/切换模式,自动断开并停止扫描")
@@ -407,23 +370,17 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         }
     }
 
-    // 扫描/回包收集随模式重建(切模式自动以新客户端重新扫描)
-    LaunchedEffect(realMode) {
+    // 扫描/回包收集:进入页面自动开始
+    LaunchedEffect(Unit) {
         message = ""
         devices.clear()
         scanning = false
         startScan()
         client.incoming.collect { ack ->
             val hex = HexCodec.toHex(ack)
-            // 模拟 ACK 的成败解读(仅演示格式,用于日志展示)
-            val mockOk = ack.size >= 8 && ack[6] == 0x06.toByte() && ack[7] == 0x01.toByte()
-            val verdict = if (realMode) "" else when {
-                ack.size >= 8 && ack[6] == 0x06.toByte() -> if (mockOk) " · 成功" else " · 失败"
-                else -> ""
-            }
             // 连接测试语义:收到任何回包字节 = 双向通信正常(真实模式兼容,不依赖回包格式)
             lastAck = System.currentTimeMillis() to true
-            addLog(sent = false, text = hex + verdict, hex = hex)
+            addLog(sent = false, text = hex, hex = hex)
         }
     }
 
@@ -440,16 +397,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             }
             Text("小牛调压", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Txt)
             Spacer(Modifier.width(8.dp))
-            Text(
-                if (realMode) "真实模式" else "演示模式",
-                fontSize = 10.sp,
-                color = if (realMode) Acc else Warn,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .border(1.dp, (if (realMode) Acc else Warn).copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                    .clickable { showModeSwitch = true },
-            )
             Spacer(Modifier.weight(1f))
             Text(
                 "必读",
@@ -527,10 +474,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                if (simVoltage != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("车机当前额定电压:${simVoltage!!.volts}V(模拟)", fontSize = 11.5.sp, color = Acc)
-                }
                 if (message.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(message, fontSize = 11.5.sp, color = Warn)
@@ -597,36 +540,50 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VoltageLevel.entries.forEach { lv ->
-                            Button(
-                                onClick = {
-                                    val proto = if (family == NiuProtocolFamily.RS485) {
-                                        "485 · ${lv.volts}V / ${currentCode.ah}Ah"
-                                    } else family.label
-                                    pending = PendingSend(
-                                        title = "切换额定电压为 ${lv.volts}V?",
-                                        protocol = proto,
-                                        warning = VOLTAGE_MISMATCH_WARNING,
-                                        frame = {
-                                            if (family == NiuProtocolFamily.RS485) {
-                                                NiuFrames.buildConfig485(lv, currentCode)
-                                            } else {
-                                                NiuFrames.buildSetVoltage(family, lv)
-                                            }
-                                        },
+                            // 选档卡:选中=主题色描边+浅底,未选=细线描边
+                            val selected = selectedVoltage == lv
+                            OutlinedCard(
+                                Modifier
+                                    .weight(1f)
+                                    .height(68.dp)
+                                    .clickable(enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning) {
+                                        val proto = if (family == NiuProtocolFamily.RS485) {
+                                            "485 · ${lv.volts}V / ${currentCode.ah}Ah"
+                                        } else family.label
+                                        pending = PendingSend(
+                                            title = "切换额定电压为 ${lv.volts}V?",
+                                            protocol = proto,
+                                            warning = VOLTAGE_MISMATCH_WARNING,
+                                            frame = {
+                                                if (family == NiuProtocolFamily.RS485) {
+                                                    NiuFrames.buildConfig485(lv, currentCode)
+                                                } else {
+                                                    NiuFrames.buildSetVoltage(family, lv)
+                                                }
+                                            },
+                                            voltage = lv,
+                                        )
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.outlinedCardColors(
+                                    containerColor = if (selected) Acc.copy(alpha = 0.08f) else Color.Transparent,
+                                    contentColor = Txt,
+                                ),
+                                border = BorderStroke(1.dp, if (selected) Acc else Line),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        "${lv.volts}V",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) Acc else Txt,
                                     )
-                                },
-                            enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CardBg2,
-                                contentColor = if (simVoltage == lv) Acc else Txt,
-                            ),
-                            modifier = Modifier.weight(1f).height(64.dp),
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${lv.volts}V", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                if (simVoltage == lv) Text("当前", fontSize = 9.sp, color = Acc)
+                                    if (selected) Text("已选择", fontSize = 9.sp, color = Acc)
+                                }
                             }
-                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -640,21 +597,23 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     Text("电池容量设置(仅供铅酸电池参考)", fontSize = 11.5.sp, color = Mut)
                     Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CurrentCode.entries.forEach { cc ->
                             val selected = cc == currentCode
                             Text(
                                 "${cc.ah}Ah",
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 color = if (selected) Acc else Mut,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier
+                                    .weight(1f)
                                     .border(
                                         1.dp,
                                         if (selected) Acc else Line,
                                         RoundedCornerShape(8.dp),
                                     )
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(vertical = 8.dp)
                                     .clickable { currentCode = cc },
                             )
                         }
@@ -900,20 +859,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("模拟连接失败", fontSize = 11.5.sp, color = Mut)
-                                Text("仅演示模式有效", fontSize = 10.sp, color = Dim)
-                            }
-                            Switch(checked = injectConnFail, onCheckedChange = { injectConnFail = it })
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("模拟写入失败", fontSize = 11.5.sp, color = Mut)
-                                Text("仅演示模式有效", fontSize = 10.sp, color = Dim)
-                            }
-                            Switch(checked = injectWriteFail, onCheckedChange = { injectWriteFail = it })
-                        }
                         Spacer(Modifier.height(6.dp))
                         Text(
                         "改字节技巧:先从其他功能/电压按钮发一条,再点日志条目回填原始帧," +
@@ -926,15 +871,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "免责声明:本工具仅供个人学习研究,改装需自担风险并遵守当地法规;" +
-                "切档前务必确认电池实际电压与档位一致(不匹配会报代码 11 或显示电压过低/电量条为零)," +
-                "继续大电流骑行可能烧毁控制器。",
-            fontSize = 10.5.sp,
-            color = Dim,
-            lineHeight = 15.sp,
-        )
     }
 
     // 发送确认弹窗
@@ -953,37 +889,12 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 TextButton(onClick = {
                     val action = p
                     pending = null
+                    selectedVoltage = action.voltage
                     sendFrame(action.frame())
                 }) { Text("确认发送", color = Bad) }
             },
             dismissButton = {
                 TextButton(onClick = { pending = null }) { Text("取消") }
-            },
-        )
-    }
-
-    // 模式切换确认弹窗
-    if (showModeSwitch) {
-        AlertDialog(
-            onDismissRequest = { showModeSwitch = false },
-            title = { Text(if (realMode) "切换到演示模式?" else "切换到真实模式?") },
-            text = {
-                Text(
-                    if (realMode) "将断开当前连接,改用模拟车机(无需真实车辆,用于熟悉操作)。"
-                    else "将连接真实车辆蓝牙。请确认:\n① 已在小牛官方 APP 断开车机蓝牙;\n" +
-                        "② 车辆静止、电门关闭;\n③ 电池实际电压与目标档位一致。",
-                    fontSize = 13.sp,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    NiuBleLog.i("UI_MODE", "切换模式 real=${!realMode}")
-                    realMode = !realMode
-                    showModeSwitch = false
-                }) { Text(if (realMode) "切到演示" else "切到真实", color = Bad) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showModeSwitch = false }) { Text("取消") }
             },
         )
     }
@@ -1007,16 +918,12 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             "【安全警告】\n" +
                             "· 电池实际电压必须与目标档位一致，不匹配时仪表会异常：" +
                             "72V 电池切 60V 档可能报错误/警告代码 11；60V 电池切 72V 档可能显示电压过低、电量条为零；\n" +
-                            "· 车辆静止、电门关闭状态下操作；调错档位改回正确档位即可恢复；\n" +
+                            "· 车辆静止、电门开启(便于观察仪表)、全程不拧油门；调错档位改回正确档位即可恢复；\n" +
                             "· 解除限速可能违反当地法规，请仅在合规场地使用。\n\n" +
-                            "【发不进去怎么办】\n" +
-                            "· 打开「更多功能 → 开发者模式」:调重发次数(如 3 次/间隔 300ms)、" +
-                            "点日志回填原始帧改字节后发送、清空扫描过滤词显示全部设备手选。\n\n" +
-                            "【出问题怎么反馈】\n" +
-                            "· 点收发日志右上角「导出诊断」,把 txt 文件发给开发者," +
-                            "里面记录了连接/发送/回包的完整时间线。\n\n" +
-                            (if (realMode) "· 当前为真实模式:将连接真实车辆,务必遵守上述安全警告。"
-                            else "· 当前为演示模式(模拟车机),点顶部徽标可切换真实模式。"),
+                            "【免责声明】\n" +
+                            "本工具仅供个人学习研究,改装需自担风险并遵守当地法规;" +
+                            "切档前务必确认电池实际电压与档位一致(不匹配会报代码 11 或显示电压过低/电量条为零)," +
+                            "继续大电流骑行可能烧毁控制器。",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                     )

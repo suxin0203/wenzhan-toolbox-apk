@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
@@ -77,21 +76,23 @@ private fun maskCode(code: String): String = when {
     else -> code.take(3) + "****" + code.takeLast(3)
 }
 
-/** 蓝牙电显（内测 demo）：BLE 广播读智霸/小哈系电池电量，无连接、按设备名解析。 */
+/** 蓝牙电显（内测）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。 */
 @Composable
 fun BleBatteryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
     val scanning by scanner.scanning.collectAsState()
 
-    // 原始缓冲：扫描回调只写这里（不触发重组）；渲染走下方节流快照，避免列表闪烁
+    // 原始缓冲：扫描回调只写这里（不触发重组）；渲染走节流快照，避免列表闪烁
     val radios = remember { mutableMapOf<String, BatteryBleScanner.RadioEvent>() }
     var snapshot by remember { mutableStateOf<Map<String, BatteryBleScanner.RadioEvent>>(emptyMap()) }
     var codes by remember { mutableStateOf(loadCodes()) }
-    var codeInput by remember { mutableStateOf("") }
     var socFilterText by remember { mutableStateOf("") }
+    var showFilterDialog by remember { mutableStateOf(false) }
     var unboundExpanded by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf("点「开始扫描」即可看到附近所有电池的实时电量。") }
+    var suspectsExpanded by remember { mutableStateOf(false) }
+    var logExpanded by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -116,37 +117,23 @@ fun BleBatteryScreen(onBack: () -> Unit) {
             grants[Manifest.permission.BLUETOOTH_CONNECT] == true
         if (ok) {
             BatteryBleLog.i("PERMISSION", "蓝牙权限已授予")
-            message = "权限已就绪，点「开始扫描」"
+            scanner.start()?.let { message = it }
         } else {
             BatteryBleLog.e("PERMISSION", "用户拒绝蓝牙权限")
             message = "需要「附近的设备」权限才能扫描电池广播"
         }
     }
 
-    fun ensurePerm(): Boolean {
-        val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!ok) permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
-        return ok
-    }
-
-    fun toggleScan() {
-        if (scanning) {
-            scanner.stop()
-            message = "扫描已停止"
-        } else {
-            if (!ensurePerm()) return
-            val err = scanner.start()
-            message = err ?: "扫描中…（广播间隔几百毫秒，稍等片刻）"
-        }
+    fun unbind(c: String) {
+        codes = codes - c
+        saveCodes(codes)
+        BatteryBleLog.i("UNBIND", "解绑编号 code=$c")
     }
 
     fun bindCode(raw: String) {
         val c = raw.trim().uppercase()
         if (c.length < 4) {
-            message = "编号太短，请核对电池外壳/小程序里的唯一编号"
+            message = "编号太短，无法绑定"
             return
         }
         if (codes.contains(c)) {
@@ -157,15 +144,19 @@ fun BleBatteryScreen(onBack: () -> Unit) {
         saveCodes(codes)
         BatteryBleLog.i("BIND", "绑定编号 code=$c 已绑定数=${codes.size}")
         message = "已绑定 ${maskCode(c)}"
-        if (!scanning) toggleScan()
     }
 
-    fun unbind(c: String) {
-        codes = codes - c
-        saveCodes(codes)
-        BatteryBleLog.i("UNBIND", "解绑编号 code=$c")
+    // 进入页面自动扫描；离开页面自动停止（DisposableEffect）
+    LaunchedEffect(Unit) {
+        BatteryBleLog.i("PAGE_OPEN", "进入蓝牙电显页")
+        if (!scanner.permissionsOk()) {
+            permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
+        } else if (!scanner.bluetoothOn()) {
+            message = "蓝牙未开启，请先打开系统蓝牙"
+        } else {
+            scanner.start()?.let { message = it } ?: run { message = "自动扫描中…" }
+        }
     }
-
     LaunchedEffect(Unit) {
         scanner.events.collect { ev -> radios[ev.mac] = ev }
     }
@@ -180,14 +171,13 @@ fun BleBatteryScreen(onBack: () -> Unit) {
         scanner.errors.collect { msg -> message = msg }
     }
     DisposableEffect(Unit) {
-        BatteryBleLog.i("PAGE_OPEN", "进入蓝牙电显页")
         onDispose {
             scanner.stop()
             BatteryBleLog.i("PAGE_CLOSE", "离开页面,停止扫描")
         }
     }
 
-    // 电池广播分类：已绑定 / 未绑定（按品牌排序：智霸在前，信号强的在前）
+    // 电池广播分类：已绑定 / 未绑定（电量降序稳定排序，满电在前）
     val socFilter = socFilterText.toIntOrNull()
     val batteryEvents = snapshot.values.filter { it.code != null && it.soc != null }
     val bound = batteryEvents.filter { codes.contains(it.code!!.uppercase()) }
@@ -196,10 +186,15 @@ fun BleBatteryScreen(onBack: () -> Unit) {
         .filter { socFilter == null || it.soc == socFilter }
         .sortedWith(compareBy({ -(it.soc ?: 0) }, { if (brandOf(it.code!!) == "智霸") 0 else 1 }, { it.code!! }))
         .distinctBy { it.code } // 同一电池可能多个广播源（MAC 变化），按编号去重取最强信号
+    // 疑似电池：名字像"编号+SOC+数字"但没通过严格解析（如位数不对），供兼容性观察
+    val suspects = snapshot.values
+        .filter { it.rawName != null && it.code == null && BleBatteryParser.looksLikeBattery(it.rawName) }
+        .distinctBy { it.rawName }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
     ) {
+        // 标题行：返回 + 标题 + 内测标 + 筛选入口（右上角）
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Txt)
@@ -215,28 +210,33 @@ fun BleBatteryScreen(onBack: () -> Unit) {
                     .background(Warn.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (socFilter == null) "筛选" else "筛选·${socFilter}%",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Acc,
+                modifier = Modifier.clickable { showFilterDialog = true }.padding(6.dp),
+            )
         }
-        Spacer(Modifier.height(8.dp))
-
-        // ---- 扫描控制 ----
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { toggleScan() }) {
-                Text(if (scanning) "停止扫描" else "开始扫描")
-            }
-            Spacer(Modifier.width(12.dp))
             if (scanning) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Acc)
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Acc)
                 Spacer(Modifier.width(8.dp))
-                Text("扫描中 · 附近电池 ${unbound.size + bound.size} 块", fontSize = 11.5.sp, color = Mut)
+                Text("扫描中 · 附近电池 ${unbound.size + bound.size} 块", fontSize = 11.sp, color = Mut)
             } else {
-                Text("未扫描", fontSize = 11.5.sp, color = Dim)
+                Text("扫描未运行", fontSize = 11.sp, color = Dim)
+            }
+            Spacer(Modifier.weight(1f))
+            if (socFilter != null) {
+                Text("清除筛选", fontSize = 11.sp, color = Warn, modifier = Modifier.clickable { socFilterText = "" })
             }
         }
         if (message.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(message, fontSize = 11.5.sp, color = Acc, lineHeight = 15.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(message, fontSize = 11.sp, color = Acc, lineHeight = 15.sp)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
         // ===== 已绑定电池（大卡：核心展示，不折叠）=====
         SectionLabel("已绑定电池")
@@ -262,7 +262,7 @@ fun BleBatteryScreen(onBack: () -> Unit) {
                         Spacer(Modifier.height(6.dp))
                         if (ev != null) {
                             Text(
-                                "${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date())}",
+                                "${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}",
                                 fontSize = 10.5.sp, color = Mut,
                             )
                         } else {
@@ -293,7 +293,7 @@ fun BleBatteryScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
         // ===== 未绑定电池（紧凑 + 可折叠）=====
         Row(
             Modifier.fillMaxWidth().clickable { unboundExpanded = !unboundExpanded }.padding(vertical = 4.dp),
@@ -307,12 +307,12 @@ fun BleBatteryScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(4.dp))
         AnimatedVisibility(visible = unboundExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
-            OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                     if (unbound.isEmpty()) {
                         Text(
-                            if (scanning) "暂未发现附近电池广播…" else "未在扫描。点上方「开始扫描」",
-                            color = Mut, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp),
+                            "暂未发现附近电池广播…（确认电池已开机）",
+                            color = Mut, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         )
                     }
                     unbound.forEach { ev ->
@@ -323,7 +323,7 @@ fun BleBatteryScreen(onBack: () -> Unit) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(maskCode(ev.code!!), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
                                 }
-                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date())}", fontSize = 10.sp, color = Mut)
+                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}", fontSize = 10.sp, color = Mut)
                             }
                             Text(
                                 "${ev.soc}%",
@@ -346,36 +346,95 @@ fun BleBatteryScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        // ===== 电量筛选（快速找自己的电池）=====
-        SectionLabel("按电量筛选未绑定", "看到某块电池当前电量时输入（如 79），列表只显示匹配的；几分钟后电量变了再换新数字，两轮都命中的就是你的电池。")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            OutlinedTextField(
-                value = socFilterText,
-                onValueChange = { socFilterText = it.filter(Char::isDigit).take(3).let { t -> t.toIntOrNull()?.let { v -> if (v > 100) "100" else t } ?: t } },
-                label = { Text("电量 0-100（留空显示全部）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-            )
+        Spacer(Modifier.height(6.dp))
+        // ===== 其他可能是电池（宽松识别，折叠观察兼容性）=====
+        Row(
+            Modifier.fillMaxWidth().clickable { suspectsExpanded = !suspectsExpanded }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("其他可能是电池", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(6.dp))
+            Text("${suspects.size} 台", color = Dim, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            Text(if (suspectsExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        AnimatedVisibility(visible = suspectsExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
+            OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    if (suspects.isEmpty()) {
+                        Text("暂无疑似设备", color = Dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
+                    }
+                    suspects.forEach { ev ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(ev.rawName ?: "(无名)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
+                                Text("${ev.mac} · ${ev.rssi}dBm", fontSize = 10.sp, color = Mut)
+                            }
+                        }
+                        if (ev != suspects.last()) HorizontalDivider(color = Line)
+                    }
+                }
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
-        // ---- 日志（内测全量）----
-        SectionLabel("诊断日志", "自动记录每条广播、解析结果与异常；导出 txt 发给开发者用于优化识别，日志里的编号是完整的不脱敏。")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.padding(12.dp)) {
-                OutlinedButton(onClick = {
-                    val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
-                    exportLauncher.launch("ble_battery_log_$ts.txt")
-                }, modifier = Modifier.weight(1f)) { Text("导出日志", fontSize = 11.5.sp) }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = {
-                    BatteryBleLog.clear()
-                    message = "日志已清空"
-                }, modifier = Modifier.weight(1f)) { Text("清空日志", fontSize = 11.5.sp) }
+        Spacer(Modifier.height(6.dp))
+        // ===== 诊断日志（默认收起，点击展开）=====
+        Row(
+            Modifier.fillMaxWidth().clickable { logExpanded = !logExpanded }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("诊断日志", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (logExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        AnimatedVisibility(visible = logExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
+            OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                    OutlinedButton(onClick = {
+                        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
+                        exportLauncher.launch("ble_battery_log_$ts.txt")
+                    }, modifier = Modifier.weight(1f)) { Text("导出日志", fontSize = 11.5.sp) }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = {
+                        BatteryBleLog.clear()
+                        message = "日志已清空"
+                    }, modifier = Modifier.weight(1f)) { Text("清空日志", fontSize = 11.5.sp) }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
+    }
+
+    // 筛选弹窗（右上角入口）
+    if (showFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showFilterDialog = false },
+            title = { Text("按电量筛选未绑定") },
+            text = {
+                Column {
+                    Text(
+                        "看到某块电池当前电量时输入（如 79），列表只显示匹配的；几分钟后电量变了再换新数字，两轮都命中的就是你的电池。",
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = Mut,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = socFilterText,
+                        onValueChange = { socFilterText = it.filter(Char::isDigit).take(3).let { t -> t.toIntOrNull()?.let { v -> if (v > 100) "100" else t } ?: t } },
+                        label = { Text("电量 0-100（留空显示全部）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFilterDialog = false }) { Text("确定") } },
+            dismissButton = {
+                TextButton(onClick = { socFilterText = ""; showFilterDialog = false }) { Text("清除") }
+            },
+        )
     }
 }
 
@@ -427,7 +486,6 @@ private fun InfoDot(text: String) {
         }
     }
 }
-
 
 // ---- 绑定列表持久化（JSON 数组 of 编号字符串）----
 private fun loadCodes(): List<String> = runCatching {

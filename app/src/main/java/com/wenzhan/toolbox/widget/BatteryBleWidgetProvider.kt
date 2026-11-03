@@ -32,7 +32,7 @@ class BatteryBleWidgetProvider : AppWidgetProvider() {
         BleWidget.push(context)
         // 周期兜底：静默短扫描一次（失败保留旧值不刷错误文案）
         val pending = goAsync()
-        BleWidget.scanAndPush(context, pending, showErrors = false)
+        BleWidget.scanAndPush(context, showErrors = false, onDone = { pending.finish() })
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -49,7 +49,7 @@ class BatteryBleWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_SCAN) {
             AppStore.init(context)
             val pending = goAsync()
-            BleWidget.scanAndPush(context, pending, showErrors = true)
+            BleWidget.scanAndPush(context, showErrors = true, onDone = { pending.finish() })
             return
         }
         super.onReceive(context, intent)
@@ -144,10 +144,11 @@ object BleWidget {
         return rv
     }
 
-    /** 刷新：短扫描一次，取绑定列表第一块扫到的电池。showErrors=true(手动点按钮)失败给原因;false(周期)失败静默保留旧值。 */
-    fun scanAndPush(context: Context, pending: BroadcastReceiver.PendingResult?, showErrors: Boolean) {
+    /** 刷新：短扫描一次，取绑定列表第一块扫到的电池。showErrors=true(手动点按钮)失败给原因;false(周期/服务)失败静默保留旧值。
+     *  windowMs=单轮扫描窗口;onDone=一轮结束回调(Receiver 用于 finish goAsync,服务用于排下一轮),任何出口都会回调。 */
+    fun scanAndPush(context: Context, windowMs: Long = 5000L, showErrors: Boolean = true, onDone: (() -> Unit)? = null) {
         val ctx = context.applicationContext
-        fun done() { pending?.finish() }
+        fun done() { onDone?.invoke() }
         val codes = loadBoundCodes()
         if (codes.isEmpty()) {
             if (showErrors) pushStatus(ctx, "未绑定电池 · 打开 APP 绑定", isError = false)
@@ -173,7 +174,7 @@ object BleWidget {
                     val best = HashMap<String, BatteryBleScanner.RadioEvent>()
                     runCatching {
                         runBlocking {
-                            withTimeoutOrNull(5000) {
+                            withTimeoutOrNull(windowMs) {
                                 scanner.events.collect { ev ->
                                     val c = ev.code?.uppercase() ?: return@collect
                                     val old = best[c]

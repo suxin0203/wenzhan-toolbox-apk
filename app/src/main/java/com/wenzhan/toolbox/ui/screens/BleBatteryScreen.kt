@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import com.wenzhan.toolbox.core.blebattery.BatteryBleLog
 import com.wenzhan.toolbox.core.blebattery.BatteryBleScanner
 import com.wenzhan.toolbox.core.blebattery.BleBatteryParser
 import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.widget.BleWidgetService
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Line
@@ -379,6 +381,38 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                 }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        // ===== 桌面组件自动刷新(前台服务循环短扫描;默认 5 秒) =====
+        var widgetInterval by remember { mutableStateOf(AppStore.bleWidgetIntervalSec) }
+        Text("桌面组件自动刷新", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0 to "关闭", 5 to "5秒", 30 to "30秒", 60 to "1分", 300 to "5分").forEach { (sec, label) ->
+                val selected = widgetInterval == sec
+                Text(
+                    label,
+                    fontSize = 11.5.sp,
+                    color = if (selected) Acc else Mut,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .border(1.dp, if (selected) Acc else Line, RoundedCornerShape(8.dp))
+                        .padding(vertical = 7.dp)
+                        .clickable {
+                            widgetInterval = sec
+                            AppStore.bleWidgetIntervalSec = sec
+                            if (sec > 0) BleWidgetService.start(context) else BleWidgetService.stop(context)
+                        },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "常驻通知+后台扫描,耗电略增;熄屏期间系统限制扫描,组件保持旧值",
+            fontSize = 10.sp, color = Dim,
+        )
 
         Spacer(Modifier.height(6.dp))
         // ===== 诊断日志（默认收起，点击展开）=====

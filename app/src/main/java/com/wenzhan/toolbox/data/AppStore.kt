@@ -104,6 +104,11 @@ object AppStore {
         get() = sp.getLong("bleWidgetTime", 0L)
         set(v) = sp.edit().putLong("bleWidgetTime", v).apply()
 
+    // ---- 蓝牙电量组件自动刷新间隔秒(0=关闭,默认 5;由 BleWidgetService 消费) ----
+    var bleWidgetIntervalSec: Int
+        get() = sp.getInt("bleWidgetIntervalSec", 5)
+        set(v) = sp.edit().putInt("bleWidgetIntervalSec", v).apply()
+
     var capsuleSize: String
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()

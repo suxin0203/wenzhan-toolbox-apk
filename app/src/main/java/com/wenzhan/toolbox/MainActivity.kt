@@ -26,6 +26,10 @@ class MainActivity : ComponentActivity() {
         RequestLog.init(applicationContext)
         NiuBleLog.init(java.io.File(applicationContext.filesDir, "logs"))
         com.wenzhan.toolbox.core.blebattery.BatteryBleLog.init(java.io.File(applicationContext.filesDir, "ble_logs"))
+        // 蓝牙电量组件自动刷新:用户开启过间隔则随 APP 启动恢复服务
+        if (AppStore.bleWidgetIntervalSec > 0) {
+            com.wenzhan.toolbox.widget.BleWidgetService.start(this)
+        }
         // 恢复上次选择的主题模式（默认 system 跟随系统）
         AppTheme.mode = AppStore.themeMode
         if (Build.VERSION.SDK_INT >= 33) {

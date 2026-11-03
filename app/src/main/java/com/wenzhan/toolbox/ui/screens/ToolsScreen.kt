@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -110,10 +111,13 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, Line),
         ) {
-            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Icon(Icons.Outlined.Apps, null, tint = Acc, modifier = Modifier.size(24.dp))
                 Column {
-                    Spacer(Modifier.height(6.dp))
                     Text("更多工具", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
                     Text("门锁临时密码 · 内测中 · 更多功能入口", fontSize = 11.sp, color = Mut)

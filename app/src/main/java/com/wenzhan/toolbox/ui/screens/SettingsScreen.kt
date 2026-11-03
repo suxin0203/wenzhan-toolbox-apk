@@ -1,5 +1,6 @@
 package com.wenzhan.toolbox.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -77,15 +78,29 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("智霸锂电登录账户", color = Mut, fontSize = 12.sp)
-                    Text(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (tokenSet) {
+                                val m = AppStore.loginMobile
+                                // 与小程序同款脱敏：前3 + **** + 后4
+                                if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
+                                else "已登录 · ${AppStore.token.take(8)}…"
+                            } else "未登录",
+                            color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        )
                         if (tokenSet) {
-                            val m = AppStore.loginMobile
-                            // 与小程序同款脱敏：前3 + **** + 后4
-                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
-                            else "已登录 · ${AppStore.token.take(8)}…"
-                        } else "未登录",
-                        color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "复制 Token",
+                                color = Acc, fontSize = 11.sp,
+                                modifier = Modifier.clickable {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
+                                    message = "Token 已复制到剪贴板"
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }

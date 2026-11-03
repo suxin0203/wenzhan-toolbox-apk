@@ -91,6 +91,19 @@ object AppStore {
         get() = sp.getString("bleBatteryCodes", "[]") ?: "[]"
         set(v) = sp.edit().putString("bleBatteryCodes", v).apply()
 
+    // ---- 蓝牙电量小组件最近一次扫描结果(跨进程恢复显示) ----
+    var bleWidgetSoc: Int
+        get() = sp.getInt("bleWidgetSoc", -1)
+        set(v) = sp.edit().putInt("bleWidgetSoc", v).apply()
+
+    var bleWidgetCode: String
+        get() = sp.getString("bleWidgetCode", "") ?: ""
+        set(v) = sp.edit().putString("bleWidgetCode", v).apply()
+
+    var bleWidgetTime: Long
+        get() = sp.getLong("bleWidgetTime", 0L)
+        set(v) = sp.edit().putLong("bleWidgetTime", v).apply()
+
     var capsuleSize: String
         get() = sp.getString("capsuleSize", "m") ?: "m"
         set(v) = sp.edit().putString("capsuleSize", v).apply()

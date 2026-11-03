@@ -2,4 +2,6 @@
     <string name="app_name">文栈工具箱</string>
     <string name="widget_name">智霸锂电电量</string>
     <string name="widget_desc">显示已绑定智霸锂电池的实时电量</string>
+    <string name="ble_widget_name">智霸蓝牙电量</string>
+    <string name="ble_widget_desc">蓝牙扫描绑定电池的实时电量（需开启蓝牙，无需连接）</string>
 </resources>

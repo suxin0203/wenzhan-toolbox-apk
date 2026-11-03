@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.wenzhan.toolbox.R
@@ -13,8 +14,9 @@ import com.wenzhan.toolbox.core.battery.BatteryRepository
 import com.wenzhan.toolbox.data.AppStore
 
 /**
- * 桌面小组件：智霸锂电电量（深色圆角卡：大号电量 + 一行状态）。
- * 数据流：BatteryRepository 每次刷新终态 → BatteryWidget.push；系统周期回调(onUpdate)兜底拉新。
+ * 桌面小组件：智霸锂电电量（深色圆角卡：大号电量 + 一行状态 + 右上角手动刷新）。
+ * 数据流：BatteryRepository 每次刷新终态 → BatteryWidget.push；系统周期回调(onUpdate)兜底拉新；
+ * 右上角刷新按钮发广播触发即时刷新。
  * 尺寸适配：按格宽分两档布局（≥3 列用大字号版），拉伸后内容同步放大（onAppWidgetOptionsChanged 重推）。
  */
 class BatteryWidgetProvider : AppWidgetProvider() {
@@ -35,6 +37,20 @@ class BatteryWidgetProvider : AppWidgetProvider() {
         AppStore.init(context)
         // 拉伸/缩放时按新尺寸重选布局并重推，内容跟随变大变小
         BatteryWidget.push(context, BatteryRepository.state.value)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REFRESH) {
+            AppStore.init(context)
+            // 手动刷新：仓库刷新完成(成功/失败/失效)会自动推送小组件
+            BatteryRepository.refresh()
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
+    companion object {
+        const val ACTION_REFRESH = "com.wenzhan.toolbox.widget.ACTION_BATTERY_REFRESH"
     }
 }
 
@@ -101,14 +117,24 @@ object BatteryWidget {
                 rv.setTextViewText(R.id.widget_sub, "智霸锂电 · 打开 APP 刷新")
             }
         }
-        val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-        rv.setOnClickPendingIntent(
-            R.id.widget_root,
-            PendingIntent.getActivity(
-                ctx, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            ),
-        )
+        // 整卡点击进 APP;右上角刷新按钮独立广播
+        rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
+        rv.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(ctx))
         return rv
     }
+
+    private fun openAppIntent(ctx: Context): PendingIntent {
+        val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+        return PendingIntent.getActivity(
+            ctx, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun refreshIntent(ctx: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx, 1,
+            Intent(ctx, BatteryWidgetProvider::class.java).setAction(BatteryWidgetProvider.ACTION_REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 }

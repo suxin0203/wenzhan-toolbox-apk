@@ -45,6 +45,12 @@ object BatteryRepository {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
+    /** 统一落状态:凡终态(成功/失败/失效)同步推送桌面小组件。 */
+    private fun set(next: UiState) {
+        _state.value = next
+        com.wenzhan.toolbox.widget.BatteryWidget.push(AppStore.appContext, next)
+    }
+
     private val client = BatteryProtocolClient { AppStore.token }
     private var lastSnapshot: Snapshot? = null
 
@@ -66,17 +72,15 @@ object BatteryRepository {
                 resp.expired -> {
                     // 失效即清 token（小程序同款语义），设置页登录状态随之显示未登录
                     AppStore.token = ""
-                    _state.value = _state.value.copy(loading = false, expired = true)
+                    set(_state.value.copy(loading = false, expired = true))
                 }
-                !resp.success -> _state.value = _state.value.copy(
-                    loading = false, error = resp.message ?: "code=${resp.code ?: "未知"}"
+                !resp.success -> set(
+                    _state.value.copy(loading = false, error = resp.message ?: "code=${resp.code ?: "未知"}")
                 )
                 else -> client.parseSnapshot(resp.body)?.let { snap ->
                     lastSnapshot = BatteryRepository.Snapshot.from(snap)
-                    _state.value = _state.value.copy(loading = false, snapshot = lastSnapshot)
-                } ?: _state.value.copy(loading = false, error = "返回解析失败").let {
-                    _state.value = it
-                }
+                    set(_state.value.copy(loading = false, snapshot = lastSnapshot))
+                } ?: set(_state.value.copy(loading = false, error = "返回解析失败"))
             }
         }.start()
     }

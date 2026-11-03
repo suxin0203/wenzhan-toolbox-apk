@@ -36,17 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.QrCode2
-import com.wenzhan.toolbox.data.AppStore
+import androidx.compose.material.icons.outlined.Tune
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Acc
-import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
-import com.wenzhan.toolbox.ui.theme.Warn
 
 /** 谷歌风格按压反馈：spring 缩放 + Material 涟漪。 */
 private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): Modifier = composed {
@@ -64,10 +61,11 @@ private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): 
 
 /**
  * 工具页（定位：电动车服务）：
- * ① 小牛调压 ② 蓝牙电显(内测) ③ 二维码工具 ④ 更多工具（门锁密码等低频入口）。
+ * ① 小牛调压 ② 二维码工具 ③ 更多工具（门锁密码等低频入口，整行卡）。
+ * 蓝牙电显与设置均为底部一级菜单。
  */
 @Composable
-fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit, onOpenBleBattery: () -> Unit) {
+fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedCard(
@@ -90,32 +88,6 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                 }
             }
             OutlinedCard(
-                Modifier.weight(1f).height(128.dp).pressClick { onOpenBleBattery() },
-                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Line),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Bluetooth, null, tint = Acc, modifier = Modifier.size(24.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("内测", fontSize = 9.sp, color = Warn, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("蓝牙电显", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "智霸电池广播读电\n无需连接",
-                        fontSize = 11.sp,
-                        color = Mut,
-                        lineHeight = 16.sp,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedCard(
                 Modifier.weight(1f).height(128.dp).pressClick { onOpenQr() },
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp),
@@ -129,23 +101,22 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                     Text("文本生成 / 扫码识别\n图片解析", fontSize = 11.sp, color = Mut, lineHeight = 16.sp)
                 }
             }
-            OutlinedCard(
-                Modifier.weight(1f).height(128.dp).pressClick { onOpenMore() },
-                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Line),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Icon(Icons.Outlined.Apps, null, tint = Acc, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        // 更多工具:整行卡(设置已回归底栏一级菜单)
+        OutlinedCard(
+            Modifier.fillMaxWidth().height(96.dp).pressClick { onOpenMore() },
+            colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Line),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Outlined.Apps, null, tint = Acc, modifier = Modifier.size(24.dp))
+                Column {
                     Spacer(Modifier.height(6.dp))
                     Text("更多工具", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        "门锁临时密码 · 内测中\n更多功能入口",
-                        fontSize = 11.sp,
-                        color = Mut,
-                        lineHeight = 16.sp,
-                    )
+                    Text("门锁临时密码 · 内测中 · 更多功能入口", fontSize = 11.sp, color = Mut)
                 }
             }
         }

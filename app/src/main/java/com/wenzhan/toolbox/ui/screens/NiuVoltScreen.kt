@@ -4,9 +4,11 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +33,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +89,7 @@ import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.theme.isDarkTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -139,7 +145,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<PendingSend?>(null) }
     // 发送成功后的等待期：车机约 5~10 秒才显示调压结果，避免用户以为失败
-    var awaitingCar by remember { mutableStateOf(0) } // 0=无 1=等待中
+    var awaitingCar by remember { mutableStateOf(false) } // 发送后等待车机响应(固定 5 秒)
+    var waitRemain by remember { mutableStateOf(5) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
 
     // ---- 方案:一(485,主流) / 二(串口,一线通) ----
@@ -273,7 +280,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         }
     }
 
-    fun sendFrame(frame: ByteArray) {
+    fun sendFrame(frame: ByteArray, waitForCar: Boolean = false) {
         scope.launch {
             message = ""
             // 重发:次数/间隔可调(教程"不行就多重复操作几次")
@@ -297,8 +304,20 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     return@launch
                 }
             }
-            // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
-            message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+            if (!waitForCar) {
+                // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
+                message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+                return@launch
+            }
+            // 电压档:固定 5 秒等待期(车机约 5~10 秒才更新仪表),避免"点了没反应"的错觉
+            message = "指令已写入,等待车机响应…"
+            awaitingCar = true
+            for (i in 5 downTo 1) {
+                waitRemain = i
+                delay(1000)
+            }
+            awaitingCar = false
+            message = "等待完成。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
         }
     }
 
@@ -536,55 +555,79 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     selected = !scheme485,
                 ) { scheme485 = false }
 
-                Spacer(Modifier.height(12.dp))
-                Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VoltageLevel.entries.forEach { lv ->
-                            // 选档卡:选中=主题色描边+浅底,未选=细线描边
-                            val selected = selectedVoltage == lv
-                            OutlinedCard(
-                                Modifier
-                                    .weight(1f)
-                                    .height(68.dp)
-                                    .clickable(enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning) {
-                                        val proto = if (family == NiuProtocolFamily.RS485) {
-                                            "485 · ${lv.volts}V / ${currentCode.ah}Ah"
-                                        } else family.label
-                                        pending = PendingSend(
-                                            title = "切换额定电压为 ${lv.volts}V?",
-                                            protocol = proto,
-                                            warning = VOLTAGE_MISMATCH_WARNING,
-                                            frame = {
-                                                if (family == NiuProtocolFamily.RS485) {
-                                                    NiuFrames.buildConfig485(lv, currentCode)
-                                                } else {
-                                                    NiuFrames.buildSetVoltage(family, lv)
-                                                }
-                                            },
-                                            voltage = lv,
-                                        )
-                                    },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.outlinedCardColors(
-                                    containerColor = if (selected) Acc.copy(alpha = 0.08f) else Color.Transparent,
-                                    contentColor = Txt,
-                                ),
-                                border = BorderStroke(1.dp, if (selected) Acc else Line),
-                            ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        "${lv.volts}V",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selected) Acc else Txt,
+                Spacer(Modifier.height(14.dp))
+                Text("选择目标电压档(最后一步,确认后写入车机)", fontSize = 11.5.sp, color = Mut)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val ink = if (isDarkTheme()) Color(0xFF0C1210) else Color.White
+                    VoltageLevel.entries.forEach { lv ->
+                        // 终极操作:选中=整块填充主题色(高对比),未选=暗底细描边
+                        val selected = selectedVoltage == lv
+                        val bg by animateColorAsState(if (selected) Acc else CardBg2, tween(200), label = "voltBg")
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(84.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(bg)
+                                .border(1.dp, if (selected) Color.Transparent else Line, RoundedCornerShape(20.dp))
+                                .clickable(enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning && !awaitingCar) {
+                                    val proto = if (family == NiuProtocolFamily.RS485) {
+                                        "485 · ${lv.volts}V / ${currentCode.ah}Ah"
+                                    } else family.label
+                                    pending = PendingSend(
+                                        title = "切换额定电压为 ${lv.volts}V?",
+                                        protocol = proto,
+                                        warning = VOLTAGE_MISMATCH_WARNING,
+                                        frame = {
+                                            if (family == NiuProtocolFamily.RS485) {
+                                                NiuFrames.buildConfig485(lv, currentCode)
+                                            } else {
+                                                NiuFrames.buildSetVoltage(family, lv)
+                                            }
+                                        },
+                                        voltage = lv,
                                     )
-                                    if (selected) Text("已选择", fontSize = 9.sp, color = Acc)
-                                }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "${lv.volts}V",
+                                    fontSize = if (selected) 26.sp else 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selected) ink else Mut,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    if (selected) "已选择" else "轻触选择",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selected) ink.copy(alpha = 0.7f) else Dim,
+                                )
                             }
+                        }
                     }
+                }
+                if (awaitingCar) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Acc)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "指令已写入,等待车机响应… ${waitRemain}s",
+                            fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Acc,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { (5 - waitRemain) / 5f },
+                        modifier = Modifier.fillMaxWidth().height(3.dp),
+                        color = Acc,
+                        trackColor = Line,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("车机仪表约 5~10 秒才会更新,期间请勿重复发送", fontSize = 10.sp, color = Dim)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -890,7 +933,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     val action = p
                     pending = null
                     selectedVoltage = action.voltage
-                    sendFrame(action.frame())
+                    sendFrame(action.frame(), waitForCar = action.voltage != null)
                 }) { Text("确认发送", color = Bad) }
             },
             dismissButton = {

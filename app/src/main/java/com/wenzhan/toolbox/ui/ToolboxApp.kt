@@ -12,8 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +66,7 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val route = backStack?.destination?.route ?: "home"
     val tabs = listOf(
         Tab("home", "电池", Icons.Outlined.BatteryStd),
+        Tab("bleBattery", "蓝牙电显", Icons.Outlined.Bluetooth),
         Tab("tools", "工具", Icons.Outlined.Widgets),
         Tab("settings", "设置", Icons.Outlined.Tune),
     )
@@ -137,13 +139,13 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             },
         ) {
             composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }) }
-            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }, onOpenBleBattery = { nav.navigate("bleBattery") }) }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
-            composable("bleBattery") { BleBatteryScreen(onBack = { nav.popBackStack() }) }
+            composable("bleBattery") { BleBatteryScreen() }
             composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
         }

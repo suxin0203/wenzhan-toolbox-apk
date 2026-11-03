@@ -75,10 +75,8 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         SectionLabel("账户")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("智霸锂电登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("登录状态", color = Mut, fontSize = 12.sp)
+                    Text("智霸锂电登录账户", color = Mut, fontSize = 12.sp)
                     Text(
                         if (tokenSet) {
                             val m = AppStore.loginMobile
@@ -89,8 +87,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text("登录/掉线重登在首页操作；仅支持智霸锂电，失效自动判定 code 4001 / 3", color = Mut, fontSize = 10.5.sp)
             }
         }
 

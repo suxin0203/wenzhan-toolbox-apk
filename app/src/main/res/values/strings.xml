@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">文栈工具箱</string>
+    <string name="widget_name">智霸锂电电量</string>
+    <string name="widget_desc">显示已绑定智霸锂电池的实时电量</string>
 </resources>

@@ -78,7 +78,7 @@ private fun maskCode(code: String): String = when {
 
 /** 蓝牙电显（内测）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。 */
 @Composable
-fun BleBatteryScreen(onBack: () -> Unit) {
+fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
     val scanning by scanner.scanning.collectAsState()
@@ -196,10 +196,12 @@ fun BleBatteryScreen(onBack: () -> Unit) {
     ) {
         // 标题行：返回 + 标题 + 内测标 + 筛选入口（右上角）
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Txt)
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Txt)
+                }
             }
-            Text("蓝牙电显", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Txt)
+            Text("蓝牙电显", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Txt)
             Spacer(Modifier.width(8.dp))
             Text(
                 "内测",
@@ -275,16 +277,16 @@ fun BleBatteryScreen(onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 "$soc",
-                                fontSize = 64.sp,
+                                fontSize = 80.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
                                     soc < 20 -> Color(0xFFC0392F)
                                     soc <= 30 -> Color(0xFFB26A00)
                                     else -> Acc
                                 },
-                                lineHeight = 56.sp,
+                                lineHeight = 72.sp,
                             )
-                            Text("%", fontSize = 18.sp, color = Mut, modifier = Modifier.padding(bottom = 12.dp, start = 2.dp))
+                            Text("%", fontSize = 22.sp, color = Mut, modifier = Modifier.padding(bottom = 16.dp, start = 2.dp))
                         }
                     } else {
                         Text("--%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Dim)

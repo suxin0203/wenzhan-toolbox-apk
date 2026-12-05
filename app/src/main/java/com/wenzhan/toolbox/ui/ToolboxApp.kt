@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,10 +58,10 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "home"
     val tabs = listOf(
-        Tab("home", "电池", Icons.Outlined.BatteryStd),
-        Tab("bleBattery", "蓝牙电显", Icons.Outlined.Bluetooth),
-        Tab("tools", "工具", Icons.Outlined.Widgets),
-        Tab("settings", "设置", Icons.Outlined.Tune),
+        Tab("home", "电池", Icons.Filled.BatteryFull),
+        Tab("bleBattery", "蓝牙电显", Icons.Filled.Bluetooth),
+        Tab("tools", "工具", Icons.Filled.Widgets),
+        Tab("settings", "设置", Icons.Filled.Settings),
     )
     val isTab = tabs.any { it.route == route }
     val tabRoutes = tabs.map { it.route }.toSet()
@@ -123,18 +123,34 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 tabsCount = tabs.size,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    // 左右边距加宽（用户要求：菜单离屏幕两侧更远）
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
                 tabs.forEachIndexed { index, tab ->
                     LiquidBottomTab(onClick = { selectedTabIndex = index }) {
                         // 不加 contentDescription：下方 Text 已是语义标签，双写会被 TalkBack 读两遍
+                        // 实体图标（Filled）：线条版太细，用户要求实心样式
                         Icon(
                             tab.icon,
                             contentDescription = null,
                             tint = Mut,
                             modifier = Modifier.size(22.dp)
                         )
-                        Text(tab.label, fontSize = 10.5.sp, color = Mut, fontWeight = if (route == tab.route) FontWeight.Bold else FontWeight.Normal)
+                        // lineHeight 收紧 + Trim.Both：中文字形在行框内基线偏上，行框底部 descent 空隙
+                        // 会让图标+文字组视觉偏上；裁到字形实际边界后才是真居中
+                        Text(
+                            tab.label,
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.sp,
+                            style = androidx.compose.ui.text.TextStyle(
+                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            color = Mut,
+                            fontWeight = if (route == tab.route) FontWeight.Bold else FontWeight.Normal,
+                        )
                     }
                 }
             }

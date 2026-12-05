@@ -123,6 +123,8 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                // 底部留白：让内容可完整滚出液态玻璃底栏（栏高64dp+边距16dp+呼吸）
+                .padding(bottom = 96.dp)
         ) {
             HomeTopBar()
 

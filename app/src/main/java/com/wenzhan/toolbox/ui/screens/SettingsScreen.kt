@@ -68,7 +68,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var capsuleSize by remember { mutableStateOf(AppStore.capsuleSize) }
     var overlayPermissionHint by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
         Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Spacer(Modifier.height(16.dp))
 

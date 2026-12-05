@@ -67,7 +67,7 @@ private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): 
  */
 @Composable
 fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedCard(
                 Modifier.weight(1f).height(128.dp).pressClick { onOpenNiu() },

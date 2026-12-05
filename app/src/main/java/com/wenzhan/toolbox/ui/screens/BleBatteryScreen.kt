@@ -195,6 +195,8 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+            // 底部留白：让内容可完整滚出液态玻璃底栏（栏高64dp+边距16dp+呼吸）
+            .padding(bottom = 96.dp)
     ) {
         // 标题行：返回 + 标题 + 内测标 + 筛选入口（右上角）
         Row(verticalAlignment = Alignment.CenterVertically) {

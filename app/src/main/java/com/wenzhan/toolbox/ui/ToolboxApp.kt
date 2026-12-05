@@ -1,51 +1,44 @@
 package com.wenzhan.toolbox.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wenzhan.toolbox.ui.theme.Acc
-import com.wenzhan.toolbox.ui.theme.CardBg
-import com.wenzhan.toolbox.ui.theme.Dim
+import com.wenzhan.toolbox.ui.theme.Bg
+import com.wenzhan.toolbox.ui.theme.Mut
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.activity.ComponentActivity
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.wenzhan.toolbox.ui.glass.LiquidBottomTab
+import com.wenzhan.toolbox.ui.glass.LiquidBottomTabs
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
 import com.wenzhan.toolbox.ui.screens.BleBatteryScreen
 import com.wenzhan.toolbox.ui.screens.ToolsMoreScreen
@@ -71,61 +64,30 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
         Tab("settings", "设置", Icons.Outlined.Tune),
     )
     val isTab = tabs.any { it.route == route }
+    val tabRoutes = tabs.map { it.route }.toSet()
+    // 选中 tab 必须是 snapshot State（官方模式）：snapshotFlow 才能感知，药丸动画才跟得上页面切换
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    // 导航路由变化（含系统返回键）→ 同步到药丸状态。
+    // 注意：非 tab 的二级页（logs/qr/lock/niu/moreTools/batteryDetail）不能写值——
+    // 若强制写 0，返回非 home 的 tab 时药丸会先闪在"电池"位再横扫归位。
+    LaunchedEffect(route) {
+        tabs.indexOfFirst { it.route == route }.takeIf { it >= 0 }?.let { selectedTabIndex = it }
+    }
 
-    Scaffold(
-        bottomBar = {
-            if (isTab) {
-                // 微信式极简底栏：图标+名称，切换只变颜色深浅
-                Row(
-                    Modifier.fillMaxWidth().height(64.dp).background(CardBg),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    tabs.forEach { tab ->
-                        val selected = route == tab.route
-                        // 谷歌风格：选中图标 spring 弹跳缩放
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.15f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                            label = "tabScale",
-                        )
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clickable { nav.navigate(tab.route) { launchSingleTop = true; popUpTo("home") { saveState = true } } },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(40.dp)
-                                    .background(if (selected) Acc.copy(alpha = 0.14f) else Color.Transparent, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = if (selected) Acc else Dim,
-                                    modifier = Modifier.size(22.dp).scale(iconScale)
-                                )
-                            }
-                            Text(
-                                tab.label,
-                                fontSize = 10.5.sp,
-                                color = if (selected) Acc else Dim,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    }
-                }
-            }
+    // 液态玻璃底栏（官方 Backdrop 教程式 Box 布局）：
+    // NavHost 全屏铺底并录进 backdrop，页面内容可延伸到玻璃栏底下产生折射；玻璃栏浮在底部。
+    // 页面不再由 Scaffold 统一避让底栏（栏高约 80dp），各 tab 页自行加底部 contentPadding。
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        val bgColor = Bg
+        val backdrop = rememberLayerBackdrop {
+            drawRect(bgColor)
+            drawContent()
         }
-    ) { pad ->
-        val tabRoutes = tabs.map { it.route }.toSet()
+
         NavHost(
             nav,
             startDestination = "home",
-            modifier = Modifier.padding(pad),
+            modifier = Modifier.layerBackdrop(backdrop),
             // 谷歌 Material shared-axis 风格：tab 间淡切；进子页横向滑入，返回反向滑出
             enterTransition = {
                 if (targetState.destination.route in tabRoutes) fadeIn(tween(200))
@@ -148,6 +110,34 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             composable("bleBattery") { BleBatteryScreen() }
             composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
+        }
+
+        if (isTab) {
+            LiquidBottomTabs(
+                selectedTabIndex = { selectedTabIndex },
+                onTabSelected = { index ->
+                    // 药丸内部状态收敛后回调（点击与拖拽统一走这里）→ 导航
+                    nav.navigate(tabs[index].route) { launchSingleTop = true; popUpTo("home") { saveState = true } }
+                },
+                backdrop = backdrop,
+                tabsCount = tabs.size,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    LiquidBottomTab(onClick = { selectedTabIndex = index }) {
+                        // 不加 contentDescription：下方 Text 已是语义标签，双写会被 TalkBack 读两遍
+                        Icon(
+                            tab.icon,
+                            contentDescription = null,
+                            tint = Mut,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(tab.label, fontSize = 10.5.sp, color = Mut, fontWeight = if (route == tab.route) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
         }
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -529,25 +530,19 @@ private fun InfoDot(text: String) {
                 .clickable { open = !open }
                 .wrapContentSize(Alignment.Center),
         )
-        if (open) {
-            Popup(
-                alignment = Alignment.BottomStart,
-                offset = androidx.compose.ui.unit.IntOffset(10, 18),
-                onDismissRequest = { open = false },
-                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-            ) {
-                Text(
-                    text,
-                    color = Txt,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    modifier = Modifier
-                        .width(272.dp)
-                        .background(com.wenzhan.toolbox.ui.theme.CardBg, RoundedCornerShape(10.dp))
-                        .border(1.dp, Line, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                )
-            }
+        // DropdownMenu:悬浮在 ? 下方且不撑布局;官方组件已处理"点外部关闭"的时序(直用 Popup+focusable 有当帧竞态闪退)
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.width(272.dp),
+        ) {
+            Text(
+                text,
+                color = Txt,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(10.dp),
+            )
         }
     }
 }

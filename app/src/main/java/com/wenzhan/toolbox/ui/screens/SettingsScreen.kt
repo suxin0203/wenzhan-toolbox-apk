@@ -2,6 +2,7 @@ package com.wenzhan.toolbox.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
@@ -227,11 +228,21 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(com.wenzhan.toolbox.R.drawable.about_wechat_qr),
-                    contentDescription = "公众号二维码",
+                    contentDescription = "公众号二维码（点击打开微信）",
                     modifier = Modifier
                         .size(168.dp)
                         .background(Color.White, RoundedCornerShape(12.dp))
-                        .padding(6.dp),
+                        .padding(6.dp)
+                        // v0.7.2 点击直接拉起微信主界面(仅启动器意图,无需扫码/权限);未安装则提示
+                        .clickable {
+                            val intent = context.packageManager.getLaunchIntentForPackage("com.tencent.mm")
+                            if (intent != null) {
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            } else {
+                                android.widget.Toast.makeText(context, "未安装微信", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                 )
             }
         }

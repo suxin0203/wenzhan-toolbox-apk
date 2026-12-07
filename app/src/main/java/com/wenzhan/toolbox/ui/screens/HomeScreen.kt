@@ -60,6 +60,7 @@ import com.wenzhan.toolbox.ui.theme.CardBg2
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.theme.isDarkTheme
 import java.util.concurrent.TimeUnit
 
 // 会话级已弹公告 id：进程存活期间保持（切 tab 重建 composition 不丢失），冷启动重置
@@ -286,7 +287,8 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 ),
                             )
                         }
-                        // v0.7.1 二轮反馈:静态圆环只留描边(去淡底),缩小留出四周间隙
+                        // v0.7.2 三轮反馈:数字改黄色(醒目)+加大占满圆留小缝;圆环淡化做衬(阈值色相不变,低电量仍红环警示)
+                        val numColor = if (isDarkTheme()) Color(0xFFF5C34D) else Color(0xFFC88A00)
                         Box(
                             Modifier.fillMaxWidth().scale(pctIntro.value),
                             contentAlignment = Alignment.Center,
@@ -294,12 +296,12 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                             Box(
                                 Modifier
                                     .size(250.dp)
-                                    .border(4.dp, pctColor, CircleShape),
+                                    .border(4.dp, pctColor.copy(alpha = 0.4f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text("$pct", fontSize = 100.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 100.sp)
-                                    Text("%", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 22.dp, start = 3.dp))
+                                    Text("$pct", fontSize = 130.sp, fontWeight = FontWeight.Bold, color = numColor, lineHeight = 130.sp)
+                                    Text("%", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = numColor.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 28.dp, start = 3.dp))
                                 }
                             }
                         }
@@ -356,7 +358,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             Button(onClick = onOpenDetail, modifier = Modifier.fillMaxWidth()) {
-                Text("详细信息 · 单体电压 / 位置 →")
+                Text("详细信息")
             }
             Spacer(Modifier.height(16.dp))
             }

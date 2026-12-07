@@ -18,11 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
@@ -63,6 +65,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
     var showSmsLogin by remember { mutableStateOf(false) }
     var showTokenLogin by remember { mutableStateOf(false) }
+    var showSaveConfirm by remember { mutableStateOf(false) }
     // token 失效感知:后台刷新发现过期会清 AppStore.token,账户行随之降级为未登录(防复制空 token)
     val tokenValid = tokenSet && !state.expired && AppStore.token.isNotEmpty()
     LaunchedEffect(savedHint) {
@@ -100,39 +103,6 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         KvRow("编号", AppStore.batterySn.ifBlank { "--" })
                         KvRow("总电压", BatteryFormat.voltageV(snap.voltage) + " V")
                         KvRow("上报时间", SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(snap.reportTime)))
-                        // 登录账户行(与小程序同款脱敏:前3+****+后4)
-                        val clipCtx = androidx.compose.ui.platform.LocalContext.current
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("登录账户", color = Mut, fontSize = 13.sp)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (tokenValid) {
-                                        val m = AppStore.loginMobile
-                                        if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
-                                        else "已登录 · ${AppStore.token.take(8)}…"
-                                    } else "未登录 · 点击登录",
-                                    color = if (tokenValid) Acc else Warn,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
-                                )
-                                if (tokenValid) {
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        "复制 Token",
-                                        color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable {
-                                            val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
-                                        },
-                                    )
-                                }
-                            }
-                        }
                     }
                     Spacer(Modifier.width(14.dp))
                     // 右：百分比尽可能大（最主要的指标）
@@ -140,6 +110,46 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Txt, lineHeight = 50.sp)
                         Text("%", fontSize = 20.sp, color = Acc, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp))
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        // v0.7.2 登录账户独立全宽行卡(修复:塞概要卡左列时"复制 Token"被挤压换行)
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (tokenValid) {
+                            val m = AppStore.loginMobile
+                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
+                            else "已登录 · ${AppStore.token.take(8)}…"
+                        } else "未登录 · 点击登录",
+                        color = if (tokenValid) Acc else Warn,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
+                    )
+                }
+                val clipCtx = androidx.compose.ui.platform.LocalContext.current
+                if (tokenValid) {
+                    var copiedToken by remember { mutableStateOf(false) }
+                    LaunchedEffect(copiedToken) {
+                        if (copiedToken) { kotlinx.coroutines.delay(2000); copiedToken = false }
+                    }
+                    Text(
+                        if (copiedToken) "✓ 已复制" else "复制 Token",
+                        color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
+                            copiedToken = true
+                        },
+                    )
                 }
             }
         }
@@ -192,6 +202,10 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         snap.lng?.let { lng ->
             Spacer(Modifier.height(14.dp))
             val context = androidx.compose.ui.platform.LocalContext.current
+            var locCopied by remember { mutableStateOf(false) }
+            LaunchedEffect(locCopied) {
+                if (locCopied) { kotlinx.coroutines.delay(2000); locCopied = false }
+            }
             val coordText = snap.lat?.let { BatteryFormat.coordText(lng, it) }
                 ?: String.format(java.util.Locale.US, "%.6f", lng)
             OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
@@ -203,17 +217,20 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(coordText, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
-                            "复制",
-                            color = Acc, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            coordText,
+                            color = Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        Text(
+                            if (locCopied) "✓ 已复制" else "复制",
+                            color = Acc, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clickable {
                                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("location", coordText))
+                                    locCopied = true
                                 }
-                                .padding(start = 8.dp)
                         )
                     }
                 }
@@ -256,18 +273,34 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(
-                    onClick = {
-                        if (sn.isNotBlank()) AppStore.batterySn = sn.trim()
-                        intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
-                        savedHint = "已保存"
-                        com.wenzhan.toolbox.core.battery.BatteryRepository.refresh()
-                    },
+                    onClick = { showSaveConfirm = true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("保存") }
             }
         }
 
 
+        if (showSaveConfirm) {
+            AlertDialog(
+                onDismissRequest = { showSaveConfirm = false },
+                title = { Text("确认保存电池设置") },
+                text = { Text("编号：${sn.ifBlank { "（空）" }}\n刷新间隔：${intervalText.ifBlank { "60" }} 秒") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (sn.isBlank()) {
+                            savedHint = "编号不能为空"
+                        } else {
+                            AppStore.batterySn = sn.trim()
+                            intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
+                            savedHint = "已保存"
+                            com.wenzhan.toolbox.core.battery.BatteryRepository.refresh()
+                        }
+                        showSaveConfirm = false
+                    }) { Text("确认保存") }
+                },
+                dismissButton = { TextButton(onClick = { showSaveConfirm = false }) { Text("取消") } },
+            )
+        }
         if (showSmsLogin) {
             SmsLoginDialog(
                 onDismiss = { showSmsLogin = false },

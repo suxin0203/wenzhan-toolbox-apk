@@ -231,7 +231,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 OutlinedTextField(
                     value = sn,
-                    onValueChange = { sn = it.trim() },
+                    onValueChange = { sn = it.uppercase().filter { ch -> ch in 'A'..'Z' || ch.isDigit() }.take(14) },
                     label = { Text("电池编号 batterySn") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

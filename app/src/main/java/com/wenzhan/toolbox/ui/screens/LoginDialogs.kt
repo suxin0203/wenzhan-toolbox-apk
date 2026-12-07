@@ -162,9 +162,8 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                     OutlinedTextField(
                         value = snInput,
                         onValueChange = { raw ->
-                            val v = raw.uppercase().filter { it.isLetterOrDigit() }.take(SN_LENGTH)
-                            snInput = v
-                            if (v.length == SN_LENGTH) AppStore.batterySn = v
+                            val v = raw.uppercase().filter { it in 'A'..'Z' || it.isDigit() }.take(SN_LENGTH)
+                            snInput = v  // 仅入内存;点「登录」时才持久化,取消即还原
                         },
                         label = { Text("电池编号（14 位字母数字）") },
                         singleLine = true,
@@ -229,6 +228,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                     onClick = {
                         if (mobile.length != 11) { status = "请输入 11 位手机号"; return@Button }
                         if (code.length < 4) { status = "请输入验证码"; return@Button }
+                        AppStore.batterySn = snInput  // 编号校验已过,登录确认时持久化(取消即还原)
                         busy = true; status = "登录中…"
                         scope.launch {
                             val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }

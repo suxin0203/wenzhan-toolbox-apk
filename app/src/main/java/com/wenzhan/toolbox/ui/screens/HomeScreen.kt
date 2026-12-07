@@ -205,9 +205,8 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         OutlinedTextField(
                             value = snInput,
                             onValueChange = { raw ->
-                                val v = raw.uppercase().filter { it.isLetterOrDigit() }.take(SN_LENGTH)
-                                snInput = v
-                                if (v.length == SN_LENGTH && AppStore.batterySn != v) AppStore.batterySn = v
+                                val v = raw.uppercase().filter { it in 'A'..'Z' || it.isDigit() }.take(SN_LENGTH)
+                                snInput = v  // 仅入内存;下方按钮点击时才持久化
                             },
                             label = { Text("电池编号（14 位字母数字，外壳可查）") },
                             singleLine = true,

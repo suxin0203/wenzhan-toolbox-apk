@@ -26,6 +26,11 @@ class MainActivity : ComponentActivity() {
         RequestLog.init(applicationContext)
         NiuBleLog.init(java.io.File(applicationContext.filesDir, "logs"))
         com.wenzhan.toolbox.core.blebattery.BatteryBleLog.init(java.io.File(applicationContext.filesDir, "ble_logs"))
+        // v0.7.1 通知渠道迁移:顺手清掉旧渠道记录(新渠道 IMPORTANCE_MIN 由服务运行时创建)
+        runCatching {
+            (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager)
+                .deleteNotificationChannel("ble_widget_refresh")
+        }
         // 蓝牙电量组件自动刷新:用户开启过间隔则随 APP 启动恢复服务
         if (AppStore.bleWidgetIntervalSec > 0) {
             com.wenzhan.toolbox.widget.BleWidgetService.start(this)

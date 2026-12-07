@@ -45,6 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -152,7 +155,7 @@ fun BleBatteryContent() {
         if (!scanner.permissionsOk()) {
             permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
         } else if (!scanner.bluetoothOn()) {
-            message = "蓝牙未开启，请先打开系统蓝牙"
+            message = "请先打开系统蓝牙"
         } else {
             scanner.start()?.let { message = it } ?: run { message = "自动扫描中…" }
         }
@@ -509,39 +512,42 @@ private fun SectionLabel(text: String, info: String? = null) {
     Spacer(Modifier.height(8.dp))
 }
 
-/** 问号说明点：点击展开/收起解释文字（替代页面上的长段描述）。 */
+/** 问号说明点：点击弹出悬浮说明层（Popup 浮层，不撑开页面布局）。 */
 @Composable
 private fun InfoDot(text: String) {
     var open by remember { mutableStateOf(false) }
-    Column {
+    Box {
         Text(
             "?",
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
-            color = Mut,
+            color = if (open) Acc else Mut,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier
                 .size(16.dp)
-                .background(Line, CircleShape)
+                .background(if (open) Acc.copy(alpha = 0.15f) else Line, CircleShape)
                 .clickable { open = !open }
                 .wrapContentSize(Alignment.Center),
         )
-        androidx.compose.animation.AnimatedVisibility(
-            visible = open,
-            enter = androidx.compose.animation.expandVertically(animationSpec = tween(180)),
-            exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(180)),
-        ) {
-            Text(
-                text,
-                color = Mut,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .background(Line, RoundedCornerShape(8.dp))
-                    .padding(8.dp)
-                    .width(260.dp),
-            )
+        if (open) {
+            Popup(
+                alignment = Alignment.BottomStart,
+                offset = androidx.compose.ui.unit.IntOffset(10, 18),
+                onDismissRequest = { open = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+            ) {
+                Text(
+                    text,
+                    color = Txt,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier
+                        .width(272.dp)
+                        .background(com.wenzhan.toolbox.ui.theme.CardBg, RoundedCornerShape(10.dp))
+                        .border(1.dp, Line, RoundedCornerShape(10.dp))
+                        .padding(10.dp),
+                )
+            }
         }
     }
 }

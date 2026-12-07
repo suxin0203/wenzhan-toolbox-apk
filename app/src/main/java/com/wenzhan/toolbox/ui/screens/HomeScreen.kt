@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -176,7 +177,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 18.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // v0.7.1 二轮反馈:emoji 换单色自绘电池图标,与整体简约风一致
@@ -188,21 +189,46 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if (notLoggedIn) "登录电池账户" else "请填写电池编号",
+                            if (notLoggedIn) "登录电池账户" else "填写电池编号",
                             fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            if (notLoggedIn)
-                                "⚠ 仅支持「智霸锂电」联网电池\n其他品牌电池查询不到数据，请勿登录"
-                            else
-                                "智霸锂电电池外壳/小程序里可查编号\n填入设置页后即可查询",
-                            color = Mut, fontSize = 13.5.sp, lineHeight = 19.sp,
+                            "⚠ 仅支持「智霸锂电」联网电池，其他品牌查询不到数据",
+                            color = Mut, fontSize = 12.sp, lineHeight = 17.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = { if (notLoggedIn) showSmsLogin = true else onOpenDetail() }) {
-                            Text(if (notLoggedIn) "短信登录" else "去填写编号")
+                        Spacer(Modifier.height(14.dp))
+                        // v0.7.2 编号前置(防滥用验证码):14 位校验通过才开放短信登录
+                        var snInput by remember { mutableStateOf(if (AppStore.batterySn.length == SN_LENGTH) AppStore.batterySn else "") }
+                        val snOk = snInput.length == SN_LENGTH
+                        OutlinedTextField(
+                            value = snInput,
+                            onValueChange = { raw ->
+                                val v = raw.uppercase().filter { it.isLetterOrDigit() }.take(SN_LENGTH)
+                                snInput = v
+                                if (v.length == SN_LENGTH && AppStore.batterySn != v) AppStore.batterySn = v
+                            },
+                            label = { Text("电池编号（14 位字母数字，外壳可查）") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                AppStore.batterySn = snInput
+                                if (notLoggedIn) showSmsLogin = true else BatteryRepository.refresh()
+                            },
+                            enabled = snOk,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                when {
+                                    !snOk -> "请填写 14 位编号"
+                                    notLoggedIn -> "下一步 · 短信登录"
+                                    else -> "保存并刷新"
+                                }
+                            )
                         }
                     }
                 }

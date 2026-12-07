@@ -82,7 +82,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         if (snap == null) {
-            Text("暂无数据，请先在首页刷新；或在下方电池设置里确认编号后刷新", color = Mut, modifier = Modifier.padding(8.dp))
+            Text("暂无数据 · 先在首页刷新，或检查下方电池编号", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
         }
 
         if (snap != null) {
@@ -249,7 +249,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         trailingIcon = { Text("秒", fontSize = 12.5.sp, color = Mut) }
                     )
                 }
-                Text("点保存后生效；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 12.sp)
+                Text("默认 60 秒 · 息屏后自动降为 5 分钟", color = Mut, fontSize = 12.sp)
                 if (savedHint.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text("✓ " + savedHint, color = Acc, fontSize = 12.5.sp)
@@ -267,8 +267,6 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Text("* chargePower / remainingCapacity 单位待真机比对确认，先按接口原值换算显示。", color = Color(0xFF5C6575), fontSize = 12.sp)
 
         if (showSmsLogin) {
             SmsLoginDialog(

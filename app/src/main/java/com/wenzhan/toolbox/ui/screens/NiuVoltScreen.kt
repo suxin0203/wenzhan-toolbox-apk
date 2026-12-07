@@ -534,30 +534,22 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         ) {
             Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
                 Text("② 选择方案并发送", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "两套指令互不通用:先试方案一(主流),无效再换方案二,哪个有效用哪个。",
-                    fontSize = 12.5.sp, color = Mut, lineHeight = 17.sp,
-                )
                 Spacer(Modifier.height(10.dp))
 
-                // 方案一:485(主流)
+                // v0.7.2 文案精简(用户反馈):方案名+协议一句话,删除"互不通用/哪个有效用哪个"等说明
                 SchemeCard(
-                    title = "方案一 · 485 配置协议",
-                    subtitle = "主流,建议先试 · 可选电池容量(铅酸参考)",
+                    title = "方案 1（推荐）",
+                    subtitle = "485 配置协议",
                     selected = scheme485,
                 ) { scheme485 = true }
                 Spacer(Modifier.height(6.dp))
-                // 方案二:串口(一线通)
                 SchemeCard(
-                    title = "方案二 · 串口(一线通)",
-                    subtitle = "方案一无效时尝试",
+                    title = "方案 2",
+                    subtitle = "串口（一线通）协议",
                     selected = !scheme485,
                 ) { scheme485 = false }
 
                 Spacer(Modifier.height(14.dp))
-                Text("选择目标电压档(最后一步,确认后写入车机)", fontSize = 13.sp, color = Mut)
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val ink = if (isDarkTheme()) Color(0xFF0C1210) else Color.White
                     VoltageLevel.entries.forEach { lv ->
@@ -662,12 +654,6 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        "此项仅供参考:铅酸电池选最接近的规格;锂电池可忽略,保持默认即可",
-                        fontSize = 11.5.sp,
-                        color = Dim,
-                        lineHeight = 16.sp,
-                    )
                 }
             }
         }

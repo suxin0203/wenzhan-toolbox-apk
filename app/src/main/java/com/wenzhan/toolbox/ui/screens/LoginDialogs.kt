@@ -36,6 +36,7 @@ import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.logs.RequestLog
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -124,6 +125,9 @@ fun TokenLoginDialog(onDismiss: () -> Unit, onSwitchToSms: (() -> Unit)? = null)
     )
 }
 
+/** 智霸电池编号固定位数（防滥用验证码：编号校验通过才开放验证码登录）。 */
+internal const val SN_LENGTH = 14
+
 @Composable
 fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchToToken: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
@@ -133,89 +137,116 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
     var countdown by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
 
+    // v0.7.2 防验证码滥用:第一步先填电池编号(14 位校验),通过后才能验证手机号。
+    // 引导卡里已填过合法编号时自动跳过第一步。
+    var snInput by remember { mutableStateOf(if (AppStore.batterySn.length == SN_LENGTH) AppStore.batterySn else "") }
+    val snOk = snInput.length == SN_LENGTH
+
     LaunchedEffect(countdown) {
         if (countdown > 0) { delay(1000); countdown -= 1 }
     }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("短信登录") },
+        title = { Text(if (snOk) "短信登录" else "第一步 · 电池编号") },
         text = {
             Column {
                 ZhibaOnlyNotice()
-                Spacer(Modifier.height(10.dp))
-                Text("与小程序同链路：手机号获取验证码后登录，返回 token。", fontSize = 12.5.sp, color = Mut)
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = mobile,
-                    onValueChange = { mobile = it.filter(Char::isDigit).take(11) },
-                    label = { Text("手机号") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it.filter(Char::isDigit).take(6) },
-                        label = { Text("验证码") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        onClick = {
-                            if (mobile.length != 11) { status = "请输入 11 位手机号"; return@TextButton }
-                            if (countdown > 0) return@TextButton
-                            scope.launch {
-                                busy = true
-                                val r = withContext(Dispatchers.IO) { MemberClient().getSmsCode(mobile) }
-                                busy = false
-                                status = if (r.success) { countdown = 60; "验证码已发送" } else (r.message ?: "发送失败")
-                            }
-                        },
-                        enabled = countdown <= 0 && mobile.length == 11 && !busy
-                    ) { Text(if (countdown > 0) "${countdown}s" else "获取验证码") }
-                }
-                if (status.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 13.sp)
-                }
-                if (onSwitchToToken != null) {
+                if (!snOk) {
                     Spacer(Modifier.height(10.dp))
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                    ) {
-                        TextButton(onClick = onSwitchToToken) { Text("其他登录方式（token）", fontSize = 13.sp, color = Mut) }
+                    Text(
+                        "为防验证码被滥用，先填写电池编号（电池外壳可查），校验通过后再验证手机号。",
+                        fontSize = 12.5.sp, color = Mut, lineHeight = 17.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = snInput,
+                        onValueChange = { raw ->
+                            val v = raw.uppercase().filter { it.isLetterOrDigit() }.take(SN_LENGTH)
+                            snInput = v
+                            if (v.length == SN_LENGTH) AppStore.batterySn = v
+                        },
+                        label = { Text("电池编号（14 位字母数字）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("输入满 14 位自动进入下一步", fontSize = 11.5.sp, color = Dim)
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = mobile,
+                        onValueChange = { mobile = it.filter(Char::isDigit).take(11) },
+                        label = { Text("手机号") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it.filter(Char::isDigit).take(6) },
+                            label = { Text("验证码") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                if (mobile.length != 11) { status = "请输入 11 位手机号"; return@TextButton }
+                                if (countdown > 0) return@TextButton
+                                scope.launch {
+                                    busy = true
+                                    val r = withContext(Dispatchers.IO) { MemberClient().getSmsCode(mobile) }
+                                    busy = false
+                                    status = if (r.success) { countdown = 60; "验证码已发送" } else (r.message ?: "发送失败")
+                                }
+                            },
+                            enabled = countdown <= 0 && mobile.length == 11 && !busy
+                        ) { Text(if (countdown > 0) "${countdown}s" else "获取验证码") }
+                    }
+                    if (status.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 13.sp)
+                    }
+                    if (onSwitchToToken != null) {
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        ) {
+                            TextButton(onClick = onSwitchToToken) { Text("其他登录方式（token）", fontSize = 13.sp, color = Mut) }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    if (mobile.length != 11) { status = "请输入 11 位手机号"; return@Button }
-                    if (code.length < 4) { status = "请输入验证码"; return@Button }
-                    busy = true; status = "登录中…"
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }
-                        busy = false
-                        if (r.success && r.token != null) {
-                            AppStore.token = r.token
-                            AppStore.loginMobile = mobile
-                            RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
-                            BatteryRepository.refresh()
-                            onLoginSuccess()
-                        } else {
-                            status = "登录失败：${r.message ?: "未知错误"}"
+            if (snOk) {
+                Button(
+                    onClick = {
+                        if (mobile.length != 11) { status = "请输入 11 位手机号"; return@Button }
+                        if (code.length < 4) { status = "请输入验证码"; return@Button }
+                        busy = true; status = "登录中…"
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }
+                            busy = false
+                            if (r.success && r.token != null) {
+                                AppStore.token = r.token
+                                AppStore.loginMobile = mobile
+                                RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
+                                BatteryRepository.refresh()
+                                onLoginSuccess()
+                            } else {
+                                status = "登录失败：${r.message ?: "未知错误"}"
+                            }
                         }
-                    }
-                },
-                enabled = !busy
-            ) { Text(if (busy) "登录中…" else "登录") }
+                    },
+                    enabled = !busy
+                ) { Text(if (busy) "登录中…" else "登录") }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )

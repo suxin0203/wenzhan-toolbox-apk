@@ -19,8 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -180,7 +179,13 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("🔋", fontSize = 44.sp)
+                        // v0.7.1 二轮反馈:emoji 换单色自绘电池图标,与整体简约风一致
+                        Icon(
+                            com.wenzhan.toolbox.ui.icons.RoundedBattery,
+                            contentDescription = null,
+                            tint = Acc,
+                            modifier = Modifier.size(52.dp),
+                        )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             if (notLoggedIn) "登录电池账户" else "请填写电池编号",
@@ -226,12 +231,11 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         ) {
                             Box(
                                 Modifier
-                                    .size(290.dp)
-                                    .border(4.dp, Dim.copy(alpha = 0.35f), CircleShape)
-                                    .background(Dim.copy(alpha = 0.06f), CircleShape),
+                                    .size(250.dp)
+                                    .border(4.dp, Dim.copy(alpha = 0.35f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("--", fontSize = 110.sp, fontWeight = FontWeight.Bold, color = Dim)
+                                Text("--", fontSize = 94.sp, fontWeight = FontWeight.Bold, color = Dim)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -257,21 +261,20 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 ),
                             )
                         }
-                        // v0.7.1 静态圆环修饰(参考官方小程序):圆圈描边+淡色底,数字收进圆内凸显视觉中心
+                        // v0.7.1 二轮反馈:静态圆环只留描边(去淡底),缩小留出四周间隙
                         Box(
                             Modifier.fillMaxWidth().scale(pctIntro.value),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
                                 Modifier
-                                    .size(290.dp)
-                                    .border(4.dp, pctColor, CircleShape)
-                                    .background(pctColor.copy(alpha = 0.08f), CircleShape),
+                                    .size(250.dp)
+                                    .border(4.dp, pctColor, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text("$pct", fontSize = 118.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 118.sp)
-                                    Text("%", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 26.dp, start = 3.dp))
+                                    Text("$pct", fontSize = 100.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 100.sp)
+                                    Text("%", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 22.dp, start = 3.dp))
                                 }
                             }
                         }
@@ -471,10 +474,11 @@ private fun HomeTopBar(mode: String, onSwitchMode: () -> Unit) {
                     .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
                 Icon(
-                    if (mode == "smart") Icons.Filled.Bluetooth else Icons.Filled.BatteryFull,
+                    // v0.7.1 二轮反馈:换双向箭头(⇄),明确表达"切换"语义
+                    Icons.Filled.SwapHoriz,
                     contentDescription = null,
                     tint = Acc,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(

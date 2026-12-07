@@ -410,32 +410,45 @@ fun BleBatteryContent() {
         AnimatedVisibility(visible = logExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
             OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(12.dp)) {
-                    OutlinedButton(onClick = {
-                        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
-                        exportLauncher.launch("ble_battery_log_$ts.txt")
-                    }, modifier = Modifier.weight(1f)) { Text("导出日志", fontSize = 13.sp) }
+                    // v0.7.1 二轮反馈:按钮两字防换行 + 紧凑内边距,三按钮必单行
+                    OutlinedButton(
+                        onClick = {
+                            val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
+                            exportLauncher.launch("ble_battery_log_$ts.txt")
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("导出", fontSize = 13.sp) }
                     Spacer(Modifier.width(8.dp))
-                    // v0.7.1 一键分享:系统分享面板直发微信/QQ 传电脑(替代来回拷文件)
-                    OutlinedButton(onClick = {
-                        runCatching {
-                            val full = BatteryBleLog.exportText("蓝牙电显 诊断日志\n----------------------------------------\n")
-                            // Binder 事务上限约 1MB:日志跨会话累计可能超限,截尾保留最新部分防 TransactionTooLargeException 闪退
-                            val capped = if (full.length > 300_000)
-                                "…[日志过长已截尾,完整内容请用「导出日志」存文件]\n" + full.takeLast(300_000)
-                            else full
-                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, capped)
-                                putExtra(android.content.Intent.EXTRA_TITLE, "蓝牙电显诊断日志")
-                            }
-                            context.startActivity(android.content.Intent.createChooser(intent, "分享诊断日志"))
-                        }.onFailure { message = "分享失败：${it.message}" }
-                    }, modifier = Modifier.weight(1f)) { Text("分享日志", fontSize = 13.sp) }
+                    // 一键分享:系统分享面板直发微信/QQ 传电脑(替代来回拷文件)
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val full = BatteryBleLog.exportText("蓝牙电显 诊断日志\n----------------------------------------\n")
+                                // Binder 事务上限约 1MB:日志跨会话累计可能超限,截尾保留最新部分防 TransactionTooLargeException 闪退
+                                val capped = if (full.length > 300_000)
+                                    "…[日志过长已截尾,完整内容请用「导出」存文件]\n" + full.takeLast(300_000)
+                                else full
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, capped)
+                                    putExtra(android.content.Intent.EXTRA_TITLE, "蓝牙电显诊断日志")
+                                }
+                                context.startActivity(android.content.Intent.createChooser(intent, "分享诊断日志"))
+                            }.onFailure { message = "分享失败：${it.message}" }
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("分享", fontSize = 13.sp) }
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = {
-                        BatteryBleLog.clear()
-                        message = "日志已清空"
-                    }, modifier = Modifier.weight(1f)) { Text("清空日志", fontSize = 13.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            BatteryBleLog.clear()
+                            message = "日志已清空"
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("清空", fontSize = 13.sp) }
                 }
             }
         }

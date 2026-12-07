@@ -11,9 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTab
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTabs
+import com.wenzhan.toolbox.ui.icons.RoundedBattery
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
 import com.wenzhan.toolbox.ui.screens.ToolsMoreScreen
 import com.wenzhan.toolbox.ui.screens.HomeScreen
@@ -56,9 +56,9 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "home"
-    // v0.7.1:蓝牙电显并入电池页(模式切换),底栏收敛为 3 菜单
+    // v0.7.1:蓝牙电显并入电池页(模式切换),底栏收敛为 3 菜单;电池用自绘横向圆润图标
     val tabs = listOf(
-        Tab("home", "电池", Icons.Filled.BatteryFull),
+        Tab("home", "电池", RoundedBattery),
         Tab("tools", "工具", Icons.Filled.Widgets),
         Tab("settings", "设置", Icons.Filled.Settings),
     )
@@ -121,8 +121,8 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 tabsCount = tabs.size,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    // 左右边距加宽（用户要求：菜单离屏幕两侧更远）
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    // v0.7.1 二轮反馈:3 菜单后左右再收窄(20→40),胶囊更精致
+                    .padding(horizontal = 40.dp, vertical = 8.dp)
             ) {
                 tabs.forEachIndexed { index, tab ->
                     LiquidBottomTab(onClick = { selectedTabIndex = index }) {

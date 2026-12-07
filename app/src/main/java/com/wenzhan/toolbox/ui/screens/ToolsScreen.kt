@@ -71,7 +71,8 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // v0.7.1 用户反馈:小牛调压高频使用,卡片放大为横向两格(2/3 宽)+主题色描边强化
             OutlinedCard(
-                Modifier.weight(2f).height(128.dp).pressClick { onOpenNiu() },
+                // v0.7.1 字号增大后 128dp 装不下三行描述,统一 140dp
+                Modifier.weight(2f).height(140.dp).pressClick { onOpenNiu() },
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, Acc.copy(alpha = 0.55f)),
@@ -90,7 +91,7 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                 }
             }
             OutlinedCard(
-                Modifier.weight(1f).height(128.dp).pressClick { onOpenQr() },
+                Modifier.weight(1f).height(140.dp).pressClick { onOpenQr() },
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, Line),

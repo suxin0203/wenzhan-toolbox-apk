@@ -104,10 +104,24 @@ object AppStore {
         get() = sp.getLong("bleWidgetTime", 0L)
         set(v) = sp.edit().putLong("bleWidgetTime", v).apply()
 
-    // ---- 蓝牙电量组件自动刷新间隔秒(0=关闭,默认 5;由 BleWidgetService 消费) ----
+    // ---- 蓝牙电量组件自动刷新间隔秒(0=关闭,默认关闭;由 BleWidgetService 消费) ----
+    // v0.7.1 治理:历史版本默认 5 导致前台服务通知常驻,改为默认关闭。
+    // 一次性迁移:升级后首次读取把旧版遗留值(含用户未主动设置过的默认 5)重置为 0,想开再手动开。
     var bleWidgetIntervalSec: Int
-        get() = sp.getInt("bleWidgetIntervalSec", 5)
+        get() {
+            if (!sp.getBoolean("bleWidgetIntervalResetV1", false)) {
+                sp.edit().putBoolean("bleWidgetIntervalResetV1", true)
+                    .putInt("bleWidgetIntervalSec", 0).apply()
+                return 0
+            }
+            return sp.getInt("bleWidgetIntervalSec", 0)
+        }
         set(v) = sp.edit().putInt("bleWidgetIntervalSec", v).apply()
+
+    // ---- 电池页显示模式:smart=智霸联网查询(默认) ble=蓝牙电显(v0.7.1 两页合并) ----
+    var batteryPageMode: String
+        get() = sp.getString("batteryPageMode", "smart") ?: "smart"
+        set(v) = sp.edit().putString("batteryPageMode", v).apply()
 
     var capsuleSize: String
         get() = sp.getString("capsuleSize", "m") ?: "m"

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,15 +28,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -78,9 +75,10 @@ private fun maskCode(code: String): String = when {
     else -> code.take(3) + "****" + code.takeLast(3)
 }
 
-/** 蓝牙电显（内测）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。 */
+/** 蓝牙电显（内测）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。
+ *  v0.7.1 起作为电池页的「蓝牙模式」嵌入 HomeScreen（不再独立成 tab/路由）。 */
 @Composable
-fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
+fun BleBatteryContent() {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
     val scanning by scanner.scanning.collectAsState()
@@ -194,28 +192,11 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
         .distinctBy { it.rawName }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
-            // 底部留白：让内容可完整滚出液态玻璃底栏（栏高64dp+边距16dp+呼吸）
-            .padding(bottom = 96.dp)
+        // 水平边距由外层(电池页模式容器)统一提供;底部留白让内容滚出玻璃底栏
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)
     ) {
-        // 标题行：返回 + 标题 + 内测标 + 筛选入口（右上角）
+        // 功能行：筛选入口（标题/内测徽章/模式切换已在电池页顶栏）
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Txt)
-                }
-            }
-            Text("蓝牙电显", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Txt)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "内测",
-                fontSize = 10.sp,
-                color = Warn,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .background(Warn.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
             Spacer(Modifier.weight(1f))
             Text(
                 if (socFilter == null) "筛选" else "筛选·${socFilter}%",
@@ -229,25 +210,25 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
             if (scanning) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Acc)
                 Spacer(Modifier.width(8.dp))
-                Text("扫描中 · 附近电池 ${unbound.size + bound.size} 块", fontSize = 11.sp, color = Mut)
+                Text("扫描中 · 附近电池 ${unbound.size + bound.size} 块", fontSize = 12.5.sp, color = Mut)
             } else {
-                Text("扫描未运行", fontSize = 11.sp, color = Dim)
+                Text("扫描未运行", fontSize = 12.5.sp, color = Dim)
             }
             Spacer(Modifier.weight(1f))
             if (socFilter != null) {
-                Text("清除筛选", fontSize = 11.sp, color = Warn, modifier = Modifier.clickable { socFilterText = "" })
+                Text("清除筛选", fontSize = 12.5.sp, color = Warn, modifier = Modifier.clickable { socFilterText = "" })
             }
         }
         if (message.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text(message, fontSize = 11.sp, color = Acc, lineHeight = 15.sp)
+            Text(message, fontSize = 12.5.sp, color = Acc, lineHeight = 17.sp)
         }
         Spacer(Modifier.height(14.dp))
 
         // ===== 已绑定电池（大卡：核心展示，不折叠）=====
         SectionLabel("已绑定电池")
         if (codes.isEmpty()) {
-            Text("暂无绑定，扫描后在下方列表点「绑定」即可", color = Dim, fontSize = 11.5.sp)
+            Text("暂无绑定，扫描后在下方列表点「绑定」即可", color = Dim, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
         }
         codes.forEach { c ->
@@ -261,21 +242,21 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(brandOf(c), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Acc)
+                            Text(brandOf(c), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Acc)
                             Spacer(Modifier.width(6.dp))
-                            Text(maskCode(c), fontSize = 12.sp, color = Mut)
+                            Text(maskCode(c), fontSize = 13.5.sp, color = Mut)
                         }
                         Spacer(Modifier.height(6.dp))
                         if (ev != null) {
                             Text(
                                 "${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}",
-                                fontSize = 10.5.sp, color = Mut,
+                                fontSize = 12.sp, color = Mut,
                             )
                         } else {
-                            Text("尚未扫描到该电池广播", fontSize = 10.5.sp, color = Dim)
+                            Text("尚未扫描到该电池广播", fontSize = 12.sp, color = Dim)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("解绑", fontSize = 11.sp, color = Dim, modifier = Modifier.clickable { unbind(c) })
+                        Text("解绑", fontSize = 12.5.sp, color = Dim, modifier = Modifier.clickable { unbind(c) })
                     }
                     if (soc != null) {
                         Row(verticalAlignment = Alignment.Bottom) {
@@ -305,11 +286,11 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
             Modifier.fillMaxWidth().clickable { unboundExpanded = !unboundExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("附近的电池（未绑定）", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("附近的电池（未绑定）", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
-            Text("${unbound.size} 块", color = Dim, fontSize = 11.sp)
+            Text("${unbound.size} 块", color = Dim, fontSize = 12.5.sp)
             Spacer(Modifier.weight(1f))
-            Text(if (unboundExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 11.sp)
+            Text(if (unboundExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 12.5.sp)
         }
         Spacer(Modifier.height(4.dp))
         AnimatedVisibility(visible = unboundExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
@@ -317,19 +298,19 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                     if (unbound.isEmpty()) {
                         Text(
-                            "暂未发现附近电池广播…（确认电池已开机）",
-                            color = Mut, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                            "附近暂无电池广播 · 确认电池已开机",
+                            color = Mut, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         )
                     }
                     unbound.forEach { ev ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(brandOf(ev.code!!), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Acc)
+                                    Text(brandOf(ev.code!!), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
                                     Spacer(Modifier.width(6.dp))
-                                    Text(maskCode(ev.code!!), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
+                                    Text(maskCode(ev.code!!), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                                 }
-                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}", fontSize = 10.sp, color = Mut)
+                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}", fontSize = 11.5.sp, color = Mut)
                             }
                             Text(
                                 "${ev.soc}%",
@@ -343,7 +324,7 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                             )
                             Spacer(Modifier.width(8.dp))
                             OutlinedButton(onClick = { bindCode(ev.code!!) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                Text("绑定", fontSize = 11.sp)
+                                Text("绑定", fontSize = 12.5.sp)
                             }
                         }
                         if (ev != unbound.last()) HorizontalDivider(color = Line)
@@ -358,24 +339,24 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
             Modifier.fillMaxWidth().clickable { suspectsExpanded = !suspectsExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("其他可能是电池", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("其他可能是电池", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
-            Text("${suspects.size} 台", color = Dim, fontSize = 11.sp)
+            Text("${suspects.size} 台", color = Dim, fontSize = 12.5.sp)
             Spacer(Modifier.weight(1f))
-            Text(if (suspectsExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 11.sp)
+            Text(if (suspectsExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 12.5.sp)
         }
         Spacer(Modifier.height(4.dp))
         AnimatedVisibility(visible = suspectsExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
             OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                     if (suspects.isEmpty()) {
-                        Text("暂无疑似设备", color = Dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
+                        Text("暂无疑似设备", color = Dim, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
                     }
                     suspects.forEach { ev ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(ev.rawName ?: "(无名)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
-                                Text("${ev.mac} · ${ev.rssi}dBm", fontSize = 10.sp, color = Mut)
+                                Text(ev.rawName ?: "(无名)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                                Text("${ev.mac} · ${ev.rssi}dBm", fontSize = 11.5.sp, color = Mut)
                             }
                         }
                         if (ev != suspects.last()) HorizontalDivider(color = Line)
@@ -385,16 +366,21 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
         }
 
         Spacer(Modifier.height(14.dp))
-        // ===== 桌面组件自动刷新(前台服务循环短扫描;默认 5 秒) =====
+        // ===== 桌面组件自动刷新(前台服务循环短扫描;v0.7.1 起默认关闭) =====
         var widgetInterval by remember { mutableStateOf(AppStore.bleWidgetIntervalSec) }
-        Text("桌面组件自动刷新", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.Top) {
+            Text("桌面组件自动刷新", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(6.dp))
+            // 长说明改问号点(大道至简):仅加桌面小组件的场景才需要开
+            InfoDot("开启后后台服务定时扫描并刷新蓝牙桌面小组件，通知栏会常驻提示；熄屏期间系统限制扫描，组件保持旧值。不加桌面小组件建议保持关闭。")
+        }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0 to "关闭", 5 to "5秒", 30 to "30秒", 60 to "1分", 300 to "5分").forEach { (sec, label) ->
                 val selected = widgetInterval == sec
                 Text(
                     label,
-                    fontSize = 11.5.sp,
+                    fontSize = 13.sp,
                     color = if (selected) Acc else Mut,
                     fontWeight = FontWeight.Bold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -410,21 +396,15 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "常驻通知+后台扫描,耗电略增;熄屏期间系统限制扫描,组件保持旧值",
-            fontSize = 10.sp, color = Dim,
-        )
-
         Spacer(Modifier.height(6.dp))
         // ===== 诊断日志（默认收起，点击展开）=====
         Row(
             Modifier.fillMaxWidth().clickable { logExpanded = !logExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("诊断日志", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("诊断日志", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text(if (logExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 11.sp)
+            Text(if (logExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 12.5.sp)
         }
         Spacer(Modifier.height(4.dp))
         AnimatedVisibility(visible = logExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
@@ -433,12 +413,23 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                     OutlinedButton(onClick = {
                         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
                         exportLauncher.launch("ble_battery_log_$ts.txt")
-                    }, modifier = Modifier.weight(1f)) { Text("导出日志", fontSize = 11.5.sp) }
+                    }, modifier = Modifier.weight(1f)) { Text("导出日志", fontSize = 13.sp) }
+                    Spacer(Modifier.width(8.dp))
+                    // v0.7.1 一键分享:系统分享面板直发微信/QQ 传电脑(替代来回拷文件)
+                    OutlinedButton(onClick = {
+                        val text = BatteryBleLog.exportText("蓝牙电显 诊断日志\n----------------------------------------\n")
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, text)
+                            putExtra(android.content.Intent.EXTRA_TITLE, "蓝牙电显诊断日志")
+                        }
+                        context.startActivity(android.content.Intent.createChooser(intent, "分享诊断日志"))
+                    }, modifier = Modifier.weight(1f)) { Text("分享日志", fontSize = 13.sp) }
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = {
                         BatteryBleLog.clear()
                         message = "日志已清空"
-                    }, modifier = Modifier.weight(1f)) { Text("清空日志", fontSize = 11.5.sp) }
+                    }, modifier = Modifier.weight(1f)) { Text("清空日志", fontSize = 13.sp) }
                 }
             }
         }
@@ -454,8 +445,8 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
                 Column {
                     Text(
                         "看到某块电池当前电量时输入（如 79），列表只显示匹配的；几分钟后电量变了再换新数字，两轮都命中的就是你的电池。",
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
                         color = Mut,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -478,8 +469,11 @@ fun BleBatteryScreen(onBack: (() -> Unit)? = null) {
 
 @Composable
 private fun SectionLabel(text: String, info: String? = null) {
-    Row(verticalAlignment = Alignment.Top) {
-        Text(text, color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    // v0.7.1 分块强化:主题色竖条 + 提亮标题,块与块视觉分离
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         if (info != null) {
             Spacer(Modifier.width(6.dp))
             InfoDot(info)
@@ -495,7 +489,7 @@ private fun InfoDot(text: String) {
     Column {
         Text(
             "?",
-            fontSize = 10.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             color = Mut,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -513,8 +507,8 @@ private fun InfoDot(text: String) {
             Text(
                 text,
                 color = Mut,
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .background(Line, RoundedCornerShape(8.dp))

@@ -36,8 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Tune
 import com.wenzhan.toolbox.ui.theme.Txt
@@ -69,22 +69,23 @@ private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): 
 fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // v0.7.1 用户反馈:小牛调压高频使用,卡片放大为横向两格(2/3 宽)+主题色描边强化
             OutlinedCard(
-                Modifier.weight(1f).height(128.dp).pressClick { onOpenNiu() },
+                Modifier.weight(2f).height(128.dp).pressClick { onOpenNiu() },
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Line),
+                border = BorderStroke(1.dp, Acc.copy(alpha = 0.55f)),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Icon(Icons.Outlined.Bolt, null, tint = Acc, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.Bolt, null, tint = Acc, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.height(6.dp))
-                    Text("小牛调压", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text("小牛调压", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "蓝牙连车机\n48 / 60 / 72V 切换",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = Mut,
-                        lineHeight = 16.sp,
+                        lineHeight = 18.sp,
                     )
                 }
             }
@@ -99,7 +100,7 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                     Spacer(Modifier.height(6.dp))
                     Text("二维码工具", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
-                    Text("文本生成 / 扫码识别\n图片解析", fontSize = 11.sp, color = Mut, lineHeight = 16.sp)
+                    Text("文本生成 / 扫码识别\n图片解析", fontSize = 12.5.sp, color = Mut, lineHeight = 18.sp)
                 }
             }
         }
@@ -120,7 +121,7 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
                 Column {
                     Text("更多工具", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.height(4.dp))
-                    Text("门锁临时密码 · 内测中 · 更多功能入口", fontSize = 11.sp, color = Mut)
+                    Text("门锁临时密码 · 内测中 · 更多功能入口", fontSize = 12.5.sp, color = Mut)
                 }
             }
         }

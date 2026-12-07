@@ -43,18 +43,30 @@ class BleWidgetService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // v0.7.1 渠道迁移:IMPORTANCE_MIN 让通知不挂状态栏图标只沉入抽屉;渠道重要性创建后不可改,须换新 ID 并删旧渠道
+        nm.deleteNotificationChannel(OLD_CHANNEL_ID)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "蓝牙组件刷新", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL_ID, "蓝牙组件刷新", NotificationManager.IMPORTANCE_MIN).apply {
                 setShowBadge(false)
             }
+        )
+        val contentIntent = android.app.PendingIntent.getActivity(
+            this,
+            0,
+            android.content.Intent(this, com.wenzhan.toolbox.MainActivity::class.java),
+            android.app.PendingIntent.FLAG_IMMUTABLE,
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_battery)
             .setContentTitle("蓝牙电量组件刷新中")
-            .setContentText("按设定间隔自动扫描电量")
+            .setContentText("按设定间隔自动扫描电量 · 点击打开")
+            .setContentIntent(contentIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -73,7 +85,8 @@ class BleWidgetService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "ble_widget_refresh"
+        private const val OLD_CHANNEL_ID = "ble_widget_refresh"
+        private const val CHANNEL_ID = "ble_widget_refresh_v2"
         private const val NOTIF_ID = 1002
 
         fun start(context: Context) {

@@ -40,7 +40,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTab
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTabs
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
-import com.wenzhan.toolbox.ui.screens.BleBatteryScreen
 import com.wenzhan.toolbox.ui.screens.ToolsMoreScreen
 import com.wenzhan.toolbox.ui.screens.HomeScreen
 import com.wenzhan.toolbox.ui.screens.LockScreen
@@ -57,9 +56,9 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "home"
+    // v0.7.1:蓝牙电显并入电池页(模式切换),底栏收敛为 3 菜单
     val tabs = listOf(
         Tab("home", "电池", Icons.Filled.BatteryFull),
-        Tab("bleBattery", "蓝牙电显", Icons.Filled.Bluetooth),
         Tab("tools", "工具", Icons.Filled.Widgets),
         Tab("settings", "设置", Icons.Filled.Settings),
     )
@@ -107,7 +106,6 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
-            composable("bleBattery") { BleBatteryScreen() }
             composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
         }
@@ -140,7 +138,7 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                         // 会让图标+文字组视觉偏上；裁到字形实际边界后才是真居中
                         Text(
                             tab.label,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             lineHeight = 12.sp,
                             style = androidx.compose.ui.text.TextStyle(
                                 lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(

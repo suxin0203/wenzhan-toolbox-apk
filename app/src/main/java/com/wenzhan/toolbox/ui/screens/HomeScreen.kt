@@ -1,6 +1,7 @@
 package com.wenzhan.toolbox.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,13 +12,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -97,6 +103,13 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
     var showSmsLogin by remember { mutableStateOf(false) }
     var showTokenLogin by remember { mutableStateOf(false) }
 
+    // v0.7.1 电池页双模式:smart=智霸联网 / ble=蓝牙电显(原独立 tab 并入,切换入口在顶栏)
+    var mode by remember { mutableStateOf(AppStore.batteryPageMode) }
+    fun switchMode(m: String) {
+        mode = m
+        AppStore.batteryPageMode = m
+    }
+
     LaunchedEffect(Unit) {
         RemoteConfigRepository.refreshAsync()
         if (BatteryRepository.state.value.snapshot == null &&
@@ -116,6 +129,13 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
         }
     }
 
+    // v0.7.1 蓝牙模式:整页换成蓝牙电显内容(自带滚动);下拉刷新/远程禁用/登录引导仅智霸模式
+    if (mode == "ble") {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            HomeTopBar(mode = "ble", onSwitchMode = { switchMode("smart") })
+            BleBatteryContent()
+        }
+    } else {
     PullToRefreshBox(
         isRefreshing = state.loading,
         onRefresh = { BatteryRepository.refresh() },
@@ -126,7 +146,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 // 底部留白：让内容可完整滚出液态玻璃底栏（栏高64dp+边距16dp+呼吸）
                 .padding(bottom = 96.dp)
         ) {
-            HomeTopBar()
+            HomeTopBar(mode = "smart", onSwitchMode = { switchMode("ble") })
 
             if (disabled) {
                 // 远程禁用：整页替换为禁用视图
@@ -141,7 +161,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             cfg?.disabledMessage?.ifBlank { "该版本已停止服务" } ?: "该版本已停止服务",
-                            color = Mut, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            color = Mut, fontSize = 13.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(14.dp))
                         Button(onClick = { RemoteConfigRepository.refreshAsync() }) { Text("重试") }
@@ -172,7 +192,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 "⚠ 仅支持「智霸锂电」联网电池\n其他品牌电池查询不到数据，请勿登录"
                             else
                                 "智霸锂电电池外壳/小程序里可查编号\n填入设置页后即可查询",
-                            color = Mut, fontSize = 12.sp, lineHeight = 17.sp,
+                            color = Mut, fontSize = 13.5.sp, lineHeight = 19.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(16.dp))
@@ -183,7 +203,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 }
             } else {
                 state.error?.let {
-                    Text("刷新失败：$it", color = Warn, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    Text("刷新失败：$it", color = Warn, fontSize = 13.5.sp, modifier = Modifier.padding(vertical = 6.dp))
                 }
 
             val snap = state.snapshot
@@ -196,16 +216,29 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 Column(Modifier.padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         FreshnessChip(snap)
-                        Text("72V · 20 串", color = Mut, fontSize = 12.sp)
+                        Text("72V · 20 串", color = Mut, fontSize = 13.5.sp)
                     }
                     if (snap == null) {
-                        // 首次无数据：骨架占位
-                        Text("--", fontSize = 132.sp, fontWeight = FontWeight.Bold, color = Dim, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                        // 首次无数据：骨架占位(圆环同款修饰)
+                        Box(
+                            Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(290.dp)
+                                    .border(4.dp, Dim.copy(alpha = 0.35f), CircleShape)
+                                    .background(Dim.copy(alpha = 0.06f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("--", fontSize = 110.sp, fontWeight = FontWeight.Bold, color = Dim)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                             Box(Modifier.height(7.dp).width(7.dp).background(Mut, CircleShape))
-                            Text("  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉或点右上角刷新"}",
-                                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Txt else Mut)
+                            Text("  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉可刷新"}",
+                                fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Txt else Mut)
                         }
                     } else {
                         val pctColor = when {
@@ -224,27 +257,25 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 ),
                             )
                         }
-                        Row(
+                        // v0.7.1 静态圆环修饰(参考官方小程序):圆圈描边+淡色底,数字收进圆内凸显视觉中心
+                        Box(
                             Modifier.fillMaxWidth().scale(pctIntro.value),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.Bottom,
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("$pct", fontSize = 150.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 150.sp)
-                            Text("%", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 34.dp, start = 4.dp))
-                        }
-                        // 谷歌风格：电量进度平滑过渡
-                        val animatedPct by animateFloatAsState(
-                            targetValue = pct.coerceIn(0, 100) / 100f,
-                            animationSpec = tween(700, easing = FastOutSlowInEasing),
-                            label = "batteryPct",
-                        )
-                        Box(Modifier.fillMaxWidth().height(10.dp).background(Txt.copy(alpha = 0.12f), RoundedCornerShape(5.dp))) {
                             Box(
-                                Modifier.fillMaxWidth(animatedPct).height(10.dp)
-                                    .background(pctColor, RoundedCornerShape(5.dp))
-                            )
+                                Modifier
+                                    .size(290.dp)
+                                    .border(4.dp, pctColor, CircleShape)
+                                    .background(pctColor.copy(alpha = 0.08f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text("$pct", fontSize = 118.sp, fontWeight = FontWeight.Bold, color = pctColor, lineHeight = 118.sp)
+                                    Text("%", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = pctColor, modifier = Modifier.padding(bottom = 26.dp, start = 3.dp))
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         StatusLine(snap)
                     }
                 }
@@ -280,18 +311,18 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
             // 第三级合并为一行轻文本，不再用卡片
             Spacer(Modifier.height(12.dp))
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("电流 ", fontSize = 11.5.sp, color = Mut)
+                Text("电流 ", fontSize = 13.sp, color = Mut)
                 if (snap == null) {
-                    Text("--A · SOH --% · 循环 -- 次 · 容量 --Ah", fontSize = 11.5.sp, color = Mut)
+                    Text("--A · SOH --% · 循环 -- 次 · 容量 --Ah", fontSize = 13.sp, color = Mut)
                 } else {
                     AnimatedNumText(BatteryFormat.currentANum(snap.current).let { if (it.isNaN()) 0.0 else it }, 1, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("A · SOH ", fontSize = 11.5.sp, color = Mut)
+                    Text("A · SOH ", fontSize = 13.sp, color = Mut)
                     AnimatedNumText((snap.soh.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("% · 循环 ", fontSize = 11.5.sp, color = Mut)
+                    Text("% · 循环 ", fontSize = 13.sp, color = Mut)
                     AnimatedNumText((snap.cycle.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text(" 次 · 容量 ", fontSize = 11.5.sp, color = Mut)
+                    Text(" 次 · 容量 ", fontSize = 13.sp, color = Mut)
                     AnimatedNumText((BatteryFormat.capacityAh(snap.capacity).toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("Ah", fontSize = 11.5.sp, color = Mut)
+                    Text("Ah", fontSize = 13.sp, color = Mut)
                 }
             }
 
@@ -303,6 +334,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
             }
             }
         }
+    }
     }
 
     // 远程升级弹窗：稍后/点外部只关闭，下次冷启动重新提醒（真正升级后版本名追上即不再弹）
@@ -322,7 +354,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     if (u.updateLog.isNotBlank()) Text(u.updateLog, fontSize = 13.sp, lineHeight = 19.sp)
                     if (u.downloadUrl.isBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text("（下载地址未配置）", fontSize = 11.sp, color = Mut)
+                        Text("（下载地址未配置）", fontSize = 12.5.sp, color = Mut)
                     }
                 }
             },
@@ -386,27 +418,43 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
 }
 
 @Composable
-private fun HomeTopBar() {
+private fun HomeTopBar(mode: String, onSwitchMode: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            (BatteryRepository.state.value.snapshot?.typeName
-                ?.takeIf { it.isNotBlank() }
-                ?.let { "智霸$it" }) ?: "智霸锂电",
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            color = Txt,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (mode == "ble") {
+                Text("蓝牙电显", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "内测",
+                    fontSize = 11.5.sp,
+                    color = Warn,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(Warn.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            } else {
+                Text(
+                    (BatteryRepository.state.value.snapshot?.typeName
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "智霸$it" }) ?: "智霸锂电",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Txt,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 编号未设置时不显示（新装 APP 不预置任何真实编号）
-            if (AppStore.batterySn.isNotBlank()) {
+            if (mode == "smart" && AppStore.batterySn.isNotBlank()) {
                 Text(
                     AppStore.batterySn,
                     color = Mut,
-                    fontSize = 10.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .background(Txt.copy(alpha = 0.06f), RoundedCornerShape(7.dp))
@@ -414,13 +462,28 @@ private fun HomeTopBar() {
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            Text(
-                "↻ 刷新",
-                color = Acc,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { BatteryRepository.refresh() }.padding(4.dp)
-            )
+            // v0.7.1 模式切换（替代原"↻ 刷新"按钮,下拉刷新已覆盖刷新语义）
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .background(Acc.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                    .clickable(onClick = onSwitchMode)
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Icon(
+                    if (mode == "smart") Icons.Filled.Bluetooth else Icons.Filled.BatteryFull,
+                    contentDescription = null,
+                    tint = Acc,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    if (mode == "smart") "蓝牙" else "智霸",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Acc,
+                )
+            }
         }
     }
 }
@@ -448,7 +511,7 @@ private fun Pill(text: String, color: Color, filled: Boolean = true) {
     Text(
         text,
         color = color,
-        fontSize = 10.5.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .background(if (filled) color.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(999.dp))
@@ -477,8 +540,8 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.height(7.dp).width(7.dp).background(color, CircleShape))
-        Text("  $main", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-        if (sub.isNotEmpty()) Text("   $sub", fontSize = 11.sp, color = Mut)
+        Text("  $main", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+        if (sub.isNotEmpty()) Text("   $sub", fontSize = 12.5.sp, color = Mut)
     }
 }
 
@@ -492,9 +555,9 @@ private fun KeyCard(modifier: Modifier, value: Double?, decimals: Int, unit: Str
                 } else {
                     AnimatedNumText(value, decimals, 20.sp, FontWeight.Bold, stateColor ?: Txt)
                 }
-                Text(unit, fontSize = 11.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
+                Text(unit, fontSize = 12.5.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
             }
-            Text(label, fontSize = 10.5.sp, color = Mut)
+            Text(label, fontSize = 12.sp, color = Mut)
         }
     }
 }

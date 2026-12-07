@@ -60,7 +60,6 @@ import com.wenzhan.toolbox.ui.theme.Warn
 @Composable
 fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     val context = LocalContext.current
-    var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
     var message by remember { mutableStateOf("") }
 
     val monitorOn by BatteryMonitorService.running.collectAsStateWithLifecycle()
@@ -72,40 +71,8 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Spacer(Modifier.height(16.dp))
 
-        // ===== 账户(智霸锂电) =====
-        SectionLabel("账户")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("智霸锂电登录账户", color = Mut, fontSize = 12.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (tokenSet) {
-                                val m = AppStore.loginMobile
-                                // 与小程序同款脱敏：前3 + **** + 后4
-                                if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
-                                else "已登录 · ${AppStore.token.take(8)}…"
-                            } else "未登录",
-                            color = if (tokenSet) Acc else Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                        )
-                        if (tokenSet) {
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "复制 Token",
-                                color = Acc, fontSize = 11.sp,
-                                modifier = Modifier.clickable {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
-                                    message = "Token 已复制到剪贴板"
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
+        // v0.7.1 账户卡已迁至「电池详情」页(登录状态跟随电池展示)
+        Spacer(Modifier.height(4.dp))
         // ===== 外观 =====
         SectionLabel("外观")
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
@@ -121,7 +88,12 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                                 AppStore.themeMode = key
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = listOf("system","light","dark").indexOf(key), count = 3),
-                            label = { Text(label, fontSize = 12.sp) },
+                            // v0.7.1 选中态改主题色(原 M3 默认 secondaryContainer 紫色与全局青色不搭)
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = Acc.copy(alpha = 0.15f),
+                                activeContentColor = Acc,
+                            ),
+                            label = { Text(label, fontSize = 13.5.sp) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -137,7 +109,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 11.sp)
+                        Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 12.5.sp)
                     }
                     Switch(checked = monitorOn, onCheckedChange = { on ->
                         if (on) {
@@ -153,7 +125,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("悬浮胶囊", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("悬浮在所有界面上，可拖动", color = Mut, fontSize = 11.sp)
+                        Text("悬浮在所有界面上，可拖动", color = Mut, fontSize = 12.5.sp)
                     }
                     Switch(checked = overlayOn, onCheckedChange = { on ->
                         if (on && !CapsuleOverlayService.canDraw(context)) {
@@ -167,7 +139,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 if (overlayOn) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("胶囊大小", color = Mut, fontSize = 12.sp)
+                        Text("胶囊大小", color = Mut, fontSize = 13.5.sp)
                         Row {
                             listOf("s" to "小", "m" to "标准", "l" to "大").forEach { (key, label) ->
                                 FilterChip(
@@ -186,7 +158,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 }
                 if (overlayPermissionHint) {
                     Spacer(Modifier.height(8.dp))
-                    Text("需要「显示悬浮窗」权限，点此去授权 →", color = Warn, fontSize = 11.5.sp, modifier = Modifier.clickable {
+                    Text("需要「显示悬浮窗」权限，点此去授权 →", color = Warn, fontSize = 13.sp, modifier = Modifier.clickable {
                         try {
                             context.startActivity(
                                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -210,7 +182,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 ) {
                     Column {
                         Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 11.sp)
+                        Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 12.5.sp)
                     }
                     Text("›", color = Mut, fontSize = 16.sp)
                 }
@@ -220,7 +192,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
 
         if (message.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text(message, color = Acc, fontSize = 11.5.sp)
+            Text(message, color = Acc, fontSize = 13.sp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -229,16 +201,16 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("当前版本", color = Mut, fontSize = 12.sp)
-                    Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 12.sp)
+                    Text("当前版本", color = Mut, fontSize = 13.5.sp)
+                    Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 13.5.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 // 作者信息
-                Text("作者 suxin0203", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Text("作者 suxin0203", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "GitHub",
-                    fontSize = 11.5.sp,
+                    fontSize = 13.sp,
                     color = Acc,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable {
@@ -251,7 +223,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
                 // 公众号二维码
-                Text("扫码关注公众号", color = Mut, fontSize = 11.sp)
+                Text("扫码关注公众号", color = Mut, fontSize = 12.5.sp)
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(com.wenzhan.toolbox.R.drawable.about_wechat_qr),
@@ -270,6 +242,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Text(text, color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(8.dp))
 }

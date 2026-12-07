@@ -59,6 +59,10 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     var sn by remember { mutableStateOf(AppStore.batterySn) }
     var intervalText by remember { mutableStateOf(AppStore.intervalSec.toString()) }
     var savedHint by remember { mutableStateOf("") }
+    // v0.7.1 登录账户行(自设置页迁入):未登录可就地登录,已登录可复制 Token
+    var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
+    var showSmsLogin by remember { mutableStateOf(false) }
+    var showTokenLogin by remember { mutableStateOf(false) }
     LaunchedEffect(savedHint) {
         if (savedHint.isNotEmpty()) {
             kotlinx.coroutines.delay(2000)
@@ -84,8 +88,8 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("智霸锂电${if (snap.typeName.isNotEmpty()) " · " + snap.typeName else ""}", color = Mut, fontSize = 12.sp)
-                    Text(freshnessLabel(snap.reportTime), color = freshnessColor(snap.reportTime), fontSize = 12.sp)
+                    Text("智霸锂电${if (snap.typeName.isNotEmpty()) " · " + snap.typeName else ""}", color = Mut, fontSize = 13.5.sp)
+                    Text(freshnessLabel(snap.reportTime), color = freshnessColor(snap.reportTime), fontSize = 13.5.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -94,6 +98,39 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         KvRow("编号", AppStore.batterySn.ifBlank { "--" })
                         KvRow("总电压", BatteryFormat.voltageV(snap.voltage) + " V")
                         KvRow("上报时间", SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(snap.reportTime)))
+                        // 登录账户行(与小程序同款脱敏:前3+****+后4)
+                        val clipCtx = androidx.compose.ui.platform.LocalContext.current
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("登录账户", color = Mut, fontSize = 13.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (tokenSet) {
+                                        val m = AppStore.loginMobile
+                                        if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
+                                        else "已登录 · ${AppStore.token.take(8)}…"
+                                    } else "未登录 · 点击登录",
+                                    color = if (tokenSet) Acc else Warn,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable(enabled = !tokenSet) { showSmsLogin = true },
+                                )
+                                if (tokenSet) {
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        "复制 Token",
+                                        color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable {
+                                            val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(Modifier.width(14.dp))
                     // 右：百分比尽可能大（最主要的指标）
@@ -106,12 +143,12 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("单体电压 · ${snap.cells.size} 串", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("单体电压 · ${snap.cells.size} 串", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp)) {
                 if (snap.cells.isEmpty()) {
-                    Text("无单体数据", color = Mut, fontSize = 12.sp)
+                    Text("无单体数据", color = Mut, fontSize = 13.5.sp)
                 } else {
                     val min = snap.cells.min()
                     val max = snap.cells.max()
@@ -126,17 +163,17 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("1", color = Color(0xFF5C6575), fontSize = 10.sp)
-                        Text("最低 ${min / 1000.0}V", color = Mut, fontSize = 10.sp)
-                        Text("最高 ${max / 1000.0}V", color = Mut, fontSize = 10.sp)
-                        Text("${snap.cells.size}", color = Color(0xFF5C6575), fontSize = 10.sp)
+                        Text("1", color = Color(0xFF5C6575), fontSize = 11.5.sp)
+                        Text("最低 ${min / 1000.0}V", color = Mut, fontSize = 11.5.sp)
+                        Text("最高 ${max / 1000.0}V", color = Mut, fontSize = 11.5.sp)
+                        Text("${snap.cells.size}", color = Color(0xFF5C6575), fontSize = 11.5.sp)
                     }
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("全部参数", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("全部参数", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ParamCell(Modifier.weight(1f), BatteryFormat.currentA(snap.current), "电流", "A")
@@ -157,7 +194,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                 ?: String.format(java.util.Locale.US, "%.6f", lng)
             OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
-                    Text("上次定位", color = Mut, fontSize = 11.sp)
+                    Text("上次定位", color = Mut, fontSize = 12.5.sp)
                     Spacer(Modifier.height(7.dp))
                     Row(
                         Modifier.fillMaxWidth(),
@@ -167,7 +204,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         Text(coordText, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
                             "复制",
-                            color = Acc, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = Acc, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             modifier = Modifier
                                 .clickable {
@@ -186,7 +223,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("电池设置", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("电池设置", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
@@ -199,7 +236,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动刷新间隔", color = Mut, fontSize = 12.sp)
+                    Text("自动刷新间隔", color = Mut, fontSize = 13.5.sp)
                     OutlinedTextField(
                         value = intervalText,
                         onValueChange = { raw ->
@@ -207,13 +244,13 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                         },
                         modifier = Modifier.width(110.dp),
                         singleLine = true,
-                        trailingIcon = { Text("秒", fontSize = 11.sp, color = Mut) }
+                        trailingIcon = { Text("秒", fontSize = 12.5.sp, color = Mut) }
                     )
                 }
-                Text("点保存后生效；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 10.5.sp)
+                Text("点保存后生效；默认 60 秒；息屏后自动降为 5 分钟", color = Mut, fontSize = 12.sp)
                 if (savedHint.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("✓ " + savedHint, color = Acc, fontSize = 11.sp)
+                    Text("✓ " + savedHint, color = Acc, fontSize = 12.5.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(
@@ -229,15 +266,29 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(10.dp))
-        Text("* chargePower / remainingCapacity 单位待真机比对确认，先按接口原值换算显示。", color = Color(0xFF5C6575), fontSize = 10.5.sp)
+        Text("* chargePower / remainingCapacity 单位待真机比对确认，先按接口原值换算显示。", color = Color(0xFF5C6575), fontSize = 12.sp)
+
+        if (showSmsLogin) {
+            SmsLoginDialog(
+                onDismiss = { showSmsLogin = false },
+                onLoginSuccess = { showSmsLogin = false; tokenSet = AppStore.token.isNotEmpty() },
+                onSwitchToToken = { showSmsLogin = false; showTokenLogin = true },
+            )
+        }
+        if (showTokenLogin) {
+            TokenLoginDialog(
+                onDismiss = { showTokenLogin = false; tokenSet = AppStore.token.isNotEmpty() },
+                onSwitchToSms = { showTokenLogin = false; showSmsLogin = true },
+            )
+        }
     }
 }
 
 @Composable
 private fun KvRow(k: String, v: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(k, color = Mut, fontSize = 11.5.sp)
-        Text(v, color = Txt, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(k, color = Mut, fontSize = 13.sp)
+        Text(v, color = Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -245,8 +296,8 @@ private fun KvRow(k: String, v: String) {
 private fun ParamCell(modifier: Modifier, value: String, label: String, unit: String = "") {
     OutlinedCard(modifier, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt); Text(unit, fontSize = 10.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
-            Text(label, fontSize = 10.sp, color = Mut)
+            Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt); Text(unit, fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
+            Text(label, fontSize = 11.5.sp, color = Mut)
         }
     }
 }

@@ -53,9 +53,9 @@ private fun ZhibaOnlyNotice() {
     ) {
         Text(
             "⚠ 仅支持「智霸锂电」电池\n其他品牌电池查询不到数据，请勿注册/登录",
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             color = Bad,
-            lineHeight = 15.sp,
+            lineHeight = 17.sp,
         )
     }
 }
@@ -73,7 +73,7 @@ fun TokenLoginDialog(onDismiss: () -> Unit, onSwitchToSms: (() -> Unit)? = null)
             Column {
                 ZhibaOnlyNotice()
                 Spacer(Modifier.height(10.dp))
-                Text("粘贴或输入从小程序抓取的 token，保存后自动刷新。", fontSize = 11.5.sp, color = Mut)
+                Text("粘贴或输入从小程序抓取的 token，保存后自动刷新。", fontSize = 13.sp, color = Mut)
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = text,
@@ -94,7 +94,7 @@ fun TokenLoginDialog(onDismiss: () -> Unit, onSwitchToSms: (() -> Unit)? = null)
                 )
                 if (msg.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(msg, color = Bad, fontSize = 11.5.sp)
+                    Text(msg, color = Bad, fontSize = 13.sp)
                 }
                 if (onSwitchToSms != null) {
                     Spacer(Modifier.height(10.dp))
@@ -102,7 +102,7 @@ fun TokenLoginDialog(onDismiss: () -> Unit, onSwitchToSms: (() -> Unit)? = null)
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                     ) {
-                        TextButton(onClick = onSwitchToSms) { Text("返回短信登录", fontSize = 11.5.sp, color = Mut) }
+                        TextButton(onClick = onSwitchToSms) { Text("返回短信登录", fontSize = 13.sp, color = Mut) }
                     }
                 }
             }
@@ -144,7 +144,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
             Column {
                 ZhibaOnlyNotice()
                 Spacer(Modifier.height(10.dp))
-                Text("与小程序同链路：手机号获取验证码后登录，返回 token。", fontSize = 11.sp, color = Mut)
+                Text("与小程序同链路：手机号获取验证码后登录，返回 token。", fontSize = 12.5.sp, color = Mut)
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = mobile,
@@ -181,7 +181,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                 }
                 if (status.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 11.5.sp)
+                    Text(status, color = if (status.contains("失败") || status.contains("请")) Bad else Mut, fontSize = 13.sp)
                 }
                 if (onSwitchToToken != null) {
                     Spacer(Modifier.height(10.dp))
@@ -189,7 +189,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                     ) {
-                        TextButton(onClick = onSwitchToToken) { Text("其他登录方式（token）", fontSize = 11.5.sp, color = Mut) }
+                        TextButton(onClick = onSwitchToToken) { Text("其他登录方式（token）", fontSize = 13.sp, color = Mut) }
                     }
                 }
             }

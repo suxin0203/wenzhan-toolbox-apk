@@ -286,7 +286,9 @@ fun BleBatteryContent() {
             Modifier.fillMaxWidth().clickable { unboundExpanded = !unboundExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("附近的电池（未绑定）", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text("附近的电池（未绑定）", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
             Text("${unbound.size} 块", color = Dim, fontSize = 12.5.sp)
             Spacer(Modifier.weight(1f))
@@ -339,7 +341,9 @@ fun BleBatteryContent() {
             Modifier.fillMaxWidth().clickable { suspectsExpanded = !suspectsExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("其他可能是电池", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text("其他可能是电池", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
             Text("${suspects.size} 台", color = Dim, fontSize = 12.5.sp)
             Spacer(Modifier.weight(1f))
@@ -369,7 +373,9 @@ fun BleBatteryContent() {
         // ===== 桌面组件自动刷新(前台服务循环短扫描;v0.7.1 起默认关闭) =====
         var widgetInterval by remember { mutableStateOf(AppStore.bleWidgetIntervalSec) }
         Row(verticalAlignment = Alignment.Top) {
-            Text("桌面组件自动刷新", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text("桌面组件自动刷新", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
             // 长说明改问号点(大道至简):仅加桌面小组件的场景才需要开
             InfoDot("开启后后台服务定时扫描并刷新蓝牙桌面小组件，通知栏会常驻提示；熄屏期间系统限制扫描，组件保持旧值。不加桌面小组件建议保持关闭。")
@@ -402,7 +408,9 @@ fun BleBatteryContent() {
             Modifier.fillMaxWidth().clickable { logExpanded = !logExpanded }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("诊断日志", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text("诊断日志", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Text(if (logExpanded) "▴ 收起" else "▾ 展开", color = Mut, fontSize = 12.5.sp)
         }

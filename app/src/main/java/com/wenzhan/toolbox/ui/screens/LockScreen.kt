@@ -96,8 +96,8 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${AppStore.lockName} · 管理员密码已加密保存", color = Mut, fontSize = 11.5.sp)
-                    Text("下一序号 $nextIndex", color = Warn, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("${AppStore.lockName} · 管理员密码已加密保存", color = Mut, fontSize = 13.sp)
+                    Text("下一序号 $nextIndex", color = Warn, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -110,7 +110,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                 )
                 if (copiedLeft > 0) {
                     Spacer(Modifier.height(6.dp))
-                    Text("已复制 · ${copiedLeft}s 后自动清除", color = Warn, fontSize = 11.5.sp)
+                    Text("已复制 · ${copiedLeft}s 后自动清除", color = Warn, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 Button(
@@ -140,18 +140,18 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                 ) { Text("生成临时密码") }
                 if (message.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(message, color = Bad, fontSize = 11.5.sp)
+                    Text(message, color = Bad, fontSize = 13.sp)
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("序号管理", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("序号管理", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 if (managerPwd.isEmpty()) {
-                    Text("首次使用：设置管理员密码（6-12 位数字，与门锁小程序一致）", color = Mut, fontSize = 11.5.sp)
+                    Text("首次使用：设置管理员密码（6-12 位数字，与门锁小程序一致）", color = Mut, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pwdInput,
@@ -178,7 +178,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("保存密码") }
                 } else {
-                    Text("下一次生成序号（0–99 循环，只能前进）", color = Mut, fontSize = 11.5.sp)
+                    Text("下一次生成序号（0–99 循环，只能前进）", color = Mut, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = nextIndex.toString(),
@@ -195,12 +195,12 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("最近记录", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("最近记录", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                 val arr = runCatching { JSONArray(history) }.getOrDefault(JSONArray())
-                if (arr.length() == 0) Text("暂无记录", color = Mut, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+                if (arr.length() == 0) Text("暂无记录", color = Mut, fontSize = 13.5.sp, modifier = Modifier.padding(vertical = 10.dp))
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -208,7 +208,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                             Text(item.optString("pwd", ""), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Txt)
                             Text(
                                 "count ${item.optInt("count")} · ${item.optString("time")}",
-                                fontSize = 10.5.sp, color = Mut
+                                fontSize = 12.sp, color = Mut
                             )
                         }
                         val status = when {
@@ -220,7 +220,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                             Row {
                                 Text(
                                     "✓已使用",
-                                    color = Acc, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable {
                                         item.put("status", "used")
                                         arr.put(i, item)
@@ -230,7 +230,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                                 )
                                 Text(
                                     "✗无效",
-                                    color = Mut, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    color = Mut, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable {
                                         item.put("status", "invalid")
                                         arr.put(i, item)
@@ -240,9 +240,9 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                                 )
                             }
                         } else if (status == "used") {
-                            Text("已使用", color = Acc, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("已使用", color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         } else {
-                            Text("无效", color = Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("无效", color = Dim, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

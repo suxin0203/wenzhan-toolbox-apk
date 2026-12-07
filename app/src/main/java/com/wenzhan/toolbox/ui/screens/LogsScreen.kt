@@ -82,8 +82,8 @@ fun LogsScreen(onBack: () -> Unit) {
             items(entries) { line ->
                 Text(
                     line,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
                     color = Color(0xFFB8C1D0),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
                 )

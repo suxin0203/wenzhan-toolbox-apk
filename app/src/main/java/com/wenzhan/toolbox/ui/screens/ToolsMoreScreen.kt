@@ -69,13 +69,13 @@ fun ToolsMoreScreen(onBack: () -> Unit, onOpenLock: () -> Unit) {
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("离线生成 8 位临时密码 · 个人自用", fontSize = 11.sp, color = Mut)
+                    Text("离线生成 8 位临时密码 · 个人自用", fontSize = 12.5.sp, color = Mut)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Mut)
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 10.dp), color = Line)
-        Text("更多工具持续收集中", fontSize = 11.sp, color = Dim)
+        Text("更多工具持续收集中", fontSize = 12.5.sp, color = Dim)
         Spacer(Modifier.height(20.dp))
     }
 }

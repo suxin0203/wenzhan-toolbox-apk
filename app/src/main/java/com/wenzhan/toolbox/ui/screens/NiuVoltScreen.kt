@@ -419,7 +419,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text(
                 "必读",
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 color = Acc,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -446,11 +446,11 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     }
                     Text("① 连接车辆", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.width(6.dp))
-                    Text("● $label", fontSize = 11.5.sp, color = color, fontWeight = FontWeight.Bold)
+                    Text("● $label", fontSize = 13.sp, color = color, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (scanning) "停止扫描" else "重新扫描",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = Mut,
                         modifier = Modifier.padding(end = 10.dp).clickable {
                             if (scanning) stopScan() else startScan()
@@ -459,7 +459,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     if (connState == BleConnState.SERVICE_DISCOVERED || connState == BleConnState.CONNECTED) {
                         Text(
                             "断开",
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             color = Bad,
                             modifier = Modifier.clickable { scope.launch { client.disconnect() } },
                         )
@@ -470,7 +470,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     Text(
                         if (scanning) "正在搜索小牛车机蓝牙(NIU Link / NIU Link+,后缀随车不同)…"
                         else "扫描已停止,点右上角「重新扫描」",
-                        fontSize = 12.sp, color = Mut,
+                        fontSize = 13.5.sp, color = Mut,
                     )
                 } else {
                     devices.forEach { d ->
@@ -480,7 +480,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(d.name ?: "(无名)", fontSize = 13.sp, color = Txt)
-                                Text("${d.address} · ${d.rssi}dBm", fontSize = 10.5.sp, color = Mut)
+                                Text("${d.address} · ${d.rssi}dBm", fontSize = 12.sp, color = Mut)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -489,13 +489,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 },
                                 enabled = connState == BleConnState.DISCONNECTED,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Acc),
-                            ) { Text("连接", fontSize = 12.sp) }
+                            ) { Text("连接", fontSize = 13.5.sp) }
                         }
                     }
                 }
                 if (message.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(message, fontSize = 11.5.sp, color = Warn)
+                    Text(message, fontSize = 13.sp, color = Warn)
                 }
                 // 连接测试:服务就绪后可一键验证双向通信(成对可逆指令,不影响骑行)
                 if (connState == BleConnState.SERVICE_DISCOVERED) {
@@ -505,19 +505,19 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             onClick = { runConnectionTest() },
                             enabled = !connTestRunning,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Acc),
-                        ) { Text(if (connTestRunning) "测试中…" else "连接测试", fontSize = 11.5.sp) }
+                        ) { Text(if (connTestRunning) "测试中…" else "连接测试", fontSize = 13.sp) }
                         Spacer(Modifier.width(8.dp))
                         if (connTestResult.isNotEmpty()) {
                             Text(
                                 connTestResult,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 color = if (connTestResult.startsWith("✓")) Acc else Bad,
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
                             Text(
                                 "发一对可逆指令验证通信,不影响骑行",
-                                fontSize = 10.sp, color = Dim, modifier = Modifier.weight(1f),
+                                fontSize = 11.5.sp, color = Dim, modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -537,7 +537,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "两套指令互不通用:先试方案一(主流),无效再换方案二,哪个有效用哪个。",
-                    fontSize = 11.sp, color = Mut, lineHeight = 15.sp,
+                    fontSize = 12.5.sp, color = Mut, lineHeight = 17.sp,
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -556,7 +556,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 ) { scheme485 = false }
 
                 Spacer(Modifier.height(14.dp))
-                Text("选择目标电压档(最后一步,确认后写入车机)", fontSize = 11.5.sp, color = Mut)
+                Text("选择目标电压档(最后一步,确认后写入车机)", fontSize = 13.sp, color = Mut)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val ink = if (isDarkTheme()) Color(0xFF0C1210) else Color.White
@@ -616,7 +616,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "指令已写入,等待车机响应… ${waitRemain}s",
-                            fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Acc,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -627,25 +627,25 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         trackColor = Line,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("车机仪表约 5~10 秒才会更新,期间请勿重复发送", fontSize = 10.sp, color = Dim)
+                    Text("车机仪表约 5~10 秒才会更新,期间请勿重复发送", fontSize = 11.5.sp, color = Dim)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "当前方案协议:${family.label}" + if (family == NiuProtocolFamily.RS485) " · 含电流码" else "",
-                    fontSize = 11.sp, color = Dim,
+                    fontSize = 12.5.sp, color = Dim,
                 )
 
                 // 485 协议:电池电流规格(帧内倒数第2字节=电流码)
                 if (family == NiuProtocolFamily.RS485) {
                     Spacer(Modifier.height(10.dp))
-                    Text("电池容量设置(仅供铅酸电池参考)", fontSize = 11.5.sp, color = Mut)
+                    Text("电池容量设置(仅供铅酸电池参考)", fontSize = 13.sp, color = Mut)
                     Spacer(Modifier.height(4.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CurrentCode.entries.forEach { cc ->
                             val selected = cc == currentCode
                             Text(
                                 "${cc.ah}Ah",
-                                fontSize = 11.5.sp,
+                                fontSize = 13.sp,
                                 color = if (selected) Acc else Mut,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -664,9 +664,9 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "此项仅供参考:铅酸电池选最接近的规格;锂电池可忽略,保持默认即可",
-                        fontSize = 10.sp,
+                        fontSize = 11.5.sp,
                         color = Dim,
-                        lineHeight = 14.sp,
+                        lineHeight = 16.sp,
                     )
                 }
             }
@@ -686,7 +686,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 ) {
                     Text("更多功能", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Spacer(Modifier.weight(1f))
-                    Text(if (moreOpen) "▴" else "▾", fontSize = 12.sp, color = Mut)
+                    Text(if (moreOpen) "▴" else "▾", fontSize = 13.5.sp, color = Mut)
                 }
                 if (moreOpen) {
                     Spacer(Modifier.height(10.dp))
@@ -696,13 +696,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Modifier.fillMaxWidth().clickable { extraOpen = !extraOpen },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("其他功能指令", fontSize = 12.sp, color = Mut)
+                        Text("其他功能指令", fontSize = 13.5.sp, color = Mut)
                         Spacer(Modifier.weight(1f))
-                        Text(if (extraOpen) "▴" else "▾", fontSize = 11.sp, color = Dim)
+                        Text(if (extraOpen) "▴" else "▾", fontSize = 12.5.sp, color = Dim)
                     }
                     if (extraOpen) {
                         Spacer(Modifier.height(6.dp))
-                        Text("串口 · 限速 / 仪表 / 报警(成对指令可恢复)", fontSize = 11.sp, color = Dim)
+                        Text("串口 · 限速 / 仪表 / 报警(成对指令可恢复)", fontSize = 12.5.sp, color = Dim)
                         Spacer(Modifier.height(4.dp))
                         ExtraCommand.entries.chunked(2).forEach { rowCmds ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -720,14 +720,14 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Txt),
                                         border = BorderStroke(1.dp, Line),
                                         modifier = Modifier.weight(1f),
-                                    ) { Text(cmd.label, fontSize = 11.sp) }
+                                    ) { Text(cmd.label, fontSize = 12.5.sp) }
                                 }
                                 if (rowCmds.size == 1) Spacer(Modifier.weight(1f))
                             }
                             Spacer(Modifier.height(6.dp))
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("485 · 容量配置(按电池容量)", fontSize = 11.sp, color = Dim)
+                        Text("485 · 容量配置(按电池容量)", fontSize = 12.5.sp, color = Dim)
                         Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CapacityLevel.entries.forEach { cap ->
@@ -743,7 +743,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                     enabled = connState == BleConnState.SERVICE_DISCOVERED,
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Txt),
                                     border = BorderStroke(1.dp, Line),
-                                ) { Text("容量 ${cap.label}", fontSize = 11.sp) }
+                                ) { Text("容量 ${cap.label}", fontSize = 12.5.sp) }
                             }
                         }
                     }
@@ -755,9 +755,9 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Modifier.fillMaxWidth().clickable { logOpen = !logOpen },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("收发日志", fontSize = 12.sp, color = Mut)
+                        Text("收发日志", fontSize = 13.5.sp, color = Mut)
                         Spacer(Modifier.weight(1f))
-                        Text(if (logOpen) "▴" else "▾", fontSize = 11.sp, color = Dim)
+                        Text(if (logOpen) "▴" else "▾", fontSize = 12.5.sp, color = Dim)
                     }
                     if (logOpen) {
                         Spacer(Modifier.height(6.dp))
@@ -765,7 +765,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "导出诊断",
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 color = Acc,
                                 modifier = Modifier
                                     .padding(end = 12.dp)
@@ -776,7 +776,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             )
                             Text(
                                 "清空",
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 color = Mut,
                                 modifier = Modifier.clickable {
                                     logs.clear()
@@ -787,7 +787,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                         Spacer(Modifier.height(6.dp))
                         if (logs.isEmpty()) {
-                            Text("暂无记录", fontSize = 12.sp, color = Dim)
+                            Text("暂无记录", fontSize = 13.5.sp, color = Dim)
                         } else {
                             LazyColumn(Modifier.height(180.dp)) {
                                 items(logs) { log ->
@@ -801,16 +801,16 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                     ) {
                                         Text(
                                             if (log.sent) "↑" else "↓",
-                                            fontSize = 12.sp,
+                                            fontSize = 13.5.sp,
                                             color = if (log.sent) Acc else Warn,
                                             fontFamily = FontFamily.Monospace,
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text(log.time, fontSize = 11.sp, color = Dim, fontFamily = FontFamily.Monospace)
+                                        Text(log.time, fontSize = 12.5.sp, color = Dim, fontFamily = FontFamily.Monospace)
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             log.text,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.5.sp,
                                             color = Txt,
                                             fontFamily = FontFamily.Monospace,
                                         )
@@ -828,14 +828,14 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("开发者模式", fontSize = 12.sp, color = Mut)
-                            Text("识别/发送失败时的手动兜底;稳定后可关闭", fontSize = 10.sp, color = Dim)
+                            Text("开发者模式", fontSize = 13.5.sp, color = Mut)
+                            Text("识别/发送失败时的手动兜底;稳定后可关闭", fontSize = 11.5.sp, color = Dim)
                         }
                         Switch(checked = advanced, onCheckedChange = { advanced = it })
                     }
                     if (advanced) {
                         Spacer(Modifier.height(8.dp))
-                        Text("扫描过滤(留空=显示全部设备手动选;NIU=智能识别)", fontSize = 11.sp, color = Mut)
+                        Text("扫描过滤(留空=显示全部设备手动选;NIU=智能识别)", fontSize = 12.5.sp, color = Mut)
                         OutlinedTextField(
                             value = filterKeyword.value,
                             onValueChange = { filterKeyword.value = it },
@@ -843,9 +843,9 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Txt),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Text("改完点上方「停止扫描」再扫一次生效", fontSize = 10.sp, color = Dim)
+                        Text("改完点上方「停止扫描」再扫一次生效", fontSize = 11.5.sp, color = Dim)
                         Spacer(Modifier.height(10.dp))
-                        Text("自定义 HEX 发送(支持空格/冒号,奇数位自动补 0)", fontSize = 11.sp, color = Mut)
+                        Text("自定义 HEX 发送(支持空格/冒号,奇数位自动补 0)", fontSize = 12.5.sp, color = Mut)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = customHex,
@@ -859,7 +859,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                     color = Txt,
                                     fontFamily = FontFamily.Monospace,
                                 ),
-                                placeholder = { Text("如 67 84 85 59 …", fontSize = 12.sp, color = Dim) },
+                                placeholder = { Text("如 67 84 85 59 …", fontSize = 13.5.sp, color = Dim) },
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(8.dp))
@@ -874,14 +874,14 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 },
                                 enabled = connState == BleConnState.SERVICE_DISCOVERED &&
                                     customHex.isNotBlank() && !connTestRunning,
-                            ) { Text("发送", fontSize = 12.sp) }
+                            ) { Text("发送", fontSize = 13.5.sp) }
                         }
                         if (customMsg.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(customMsg, fontSize = 10.5.sp, color = Warn)
+                            Text(customMsg, fontSize = 12.sp, color = Warn)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("重发设置(一键指令与自定义发送共用)", fontSize = 11.sp, color = Mut)
+                        Text("重发设置(一键指令与自定义发送共用)", fontSize = 12.5.sp, color = Mut)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = repeatCount,
@@ -889,7 +889,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 singleLine = true,
                                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Txt),
                                 modifier = Modifier.width(90.dp),
-                                label = { Text("次数", fontSize = 10.sp) },
+                                label = { Text("次数", fontSize = 11.5.sp) },
                             )
                             Spacer(Modifier.width(8.dp))
                             OutlinedTextField(
@@ -898,7 +898,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 singleLine = true,
                                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Txt),
                                 modifier = Modifier.width(120.dp),
-                                label = { Text("间隔 ms", fontSize = 10.sp) },
+                                label = { Text("间隔 ms", fontSize = 11.5.sp) },
                             )
                         }
                         Spacer(Modifier.height(10.dp))
@@ -906,9 +906,9 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Text(
                         "改字节技巧:先从其他功能/电压按钮发一条,再点日志条目回填原始帧," +
                             "修改字节后发送。已知指令帧由协议层统一生成,无需手动拼接。",
-                        fontSize = 10.sp,
+                        fontSize = 11.5.sp,
                         color = Dim,
-                        lineHeight = 14.sp,
+                        lineHeight = 16.sp,
                     )
                     }
                 }
@@ -924,7 +924,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             text = {
                 Text(
                     "协议:${p.protocol}\n⚠ ${p.warning}",
-                    fontSize = 12.5.sp,
+                    fontSize = 13.5.sp,
                     lineHeight = 18.sp,
                 )
             },
@@ -967,7 +967,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             "本工具仅供个人学习研究,改装需自担风险并遵守当地法规;" +
                             "切档前务必确认电池实际电压与档位一致(不匹配会报代码 11 或显示电压过低/电量条为零)," +
                             "继续大电流骑行可能烧毁控制器。",
-                        fontSize = 12.5.sp,
+                        fontSize = 13.5.sp,
                         lineHeight = 18.sp,
                     )
                 }
@@ -1011,11 +1011,11 @@ private fun SchemeCard(
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, fontSize = 10.5.sp, color = Dim)
+            Text(subtitle, fontSize = 12.sp, color = Dim)
         }
         Text(
             if (selected) "● 使用中" else "○",
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             color = if (selected) Acc else Dim,
         )
     }

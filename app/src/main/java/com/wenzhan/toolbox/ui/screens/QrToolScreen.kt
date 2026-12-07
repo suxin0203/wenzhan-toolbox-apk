@@ -150,7 +150,7 @@ fun QrToolScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         // 生成
-        Text("生成二维码", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("生成二维码", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
@@ -172,7 +172,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                 }
                 if (qrError.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(qrError, color = Bad, fontSize = 11.5.sp)
+                    Text(qrError, color = Bad, fontSize = 13.sp)
                 }
                 qr?.let { bmp ->
                     Spacer(Modifier.height(12.dp))
@@ -190,7 +190,7 @@ fun QrToolScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
         // 扫码 / 图片识别
-        Text("识别二维码", color = Mut, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("识别二维码", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
@@ -218,8 +218,8 @@ fun QrToolScreen(onBack: () -> Unit) {
                     OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("识别结果", color = Mut, fontSize = 11.sp)
-                                Text("复制", color = Acc, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                Text("识别结果", color = Mut, fontSize = 12.5.sp)
+                                Text("复制", color = Acc, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable { copyText(result) })
                             }
                             Spacer(Modifier.height(6.dp))
@@ -229,7 +229,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                 }
                 if (message.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(message, color = Acc, fontSize = 11.5.sp)
+                    Text(message, color = Acc, fontSize = 13.sp)
                 }
             }
         }

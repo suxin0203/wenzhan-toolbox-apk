@@ -63,6 +63,8 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
     var showSmsLogin by remember { mutableStateOf(false) }
     var showTokenLogin by remember { mutableStateOf(false) }
+    // token 失效感知:后台刷新发现过期会清 AppStore.token,账户行随之降级为未登录(防复制空 token)
+    val tokenValid = tokenSet && !state.expired && AppStore.token.isNotEmpty()
     LaunchedEffect(savedHint) {
         if (savedHint.isNotEmpty()) {
             kotlinx.coroutines.delay(2000)
@@ -108,17 +110,17 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                             Text("登录账户", color = Mut, fontSize = 13.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (tokenSet) {
+                                    if (tokenValid) {
                                         val m = AppStore.loginMobile
                                         if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
                                         else "已登录 · ${AppStore.token.take(8)}…"
                                     } else "未登录 · 点击登录",
-                                    color = if (tokenSet) Acc else Warn,
+                                    color = if (tokenValid) Acc else Warn,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable(enabled = !tokenSet) { showSmsLogin = true },
+                                    modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
                                 )
-                                if (tokenSet) {
+                                if (tokenValid) {
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         "复制 Token",

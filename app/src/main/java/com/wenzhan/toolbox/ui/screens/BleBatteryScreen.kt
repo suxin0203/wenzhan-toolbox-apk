@@ -417,13 +417,19 @@ fun BleBatteryContent() {
                     Spacer(Modifier.width(8.dp))
                     // v0.7.1 一键分享:系统分享面板直发微信/QQ 传电脑(替代来回拷文件)
                     OutlinedButton(onClick = {
-                        val text = BatteryBleLog.exportText("蓝牙电显 诊断日志\n----------------------------------------\n")
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(android.content.Intent.EXTRA_TEXT, text)
-                            putExtra(android.content.Intent.EXTRA_TITLE, "蓝牙电显诊断日志")
-                        }
-                        context.startActivity(android.content.Intent.createChooser(intent, "分享诊断日志"))
+                        runCatching {
+                            val full = BatteryBleLog.exportText("蓝牙电显 诊断日志\n----------------------------------------\n")
+                            // Binder 事务上限约 1MB:日志跨会话累计可能超限,截尾保留最新部分防 TransactionTooLargeException 闪退
+                            val capped = if (full.length > 300_000)
+                                "…[日志过长已截尾,完整内容请用「导出日志」存文件]\n" + full.takeLast(300_000)
+                            else full
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, capped)
+                                putExtra(android.content.Intent.EXTRA_TITLE, "蓝牙电显诊断日志")
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "分享诊断日志"))
+                        }.onFailure { message = "分享失败：${it.message}" }
                     }, modifier = Modifier.weight(1f)) { Text("分享日志", fontSize = 13.sp) }
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = {

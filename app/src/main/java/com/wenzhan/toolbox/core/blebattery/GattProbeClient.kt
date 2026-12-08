@@ -55,6 +55,7 @@ class GattProbeClient(context: Context) {
     private var notifyQueue = ArrayDeque<BluetoothGattCharacteristic>()
     private var timeoutRunnable: Runnable? = null
     private var retried = false // 连接被断开(status 8/133 常见抖动)自动重试一次,防用户反复手点
+    private var awaitingDescriptor = false // 已发出 CCCD 写、尚未收到应答;防超时跳过与迟到应答双推进
 
     private val cccdUuid: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     // 标准保留项 2A05(Service Changed):锁定固件上订阅必报 128,无分析价值,跳过
@@ -96,8 +97,10 @@ class GattProbeClient(context: Context) {
     }
 
     private val callback = object : BluetoothGattCallback() {
+        // 防陈旧回调串扰:上一轮被断开的连接可能迟到补发回调(实测会造成假 DONE),先核对是否当前会话
         @Deprecated("ABI 兼容保留")
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            if (g !== gatt) return
             if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED && status == 0) {
                 _state.value = _state.value.copy(phase = Phase.DISCOVERING, detail = "发现服务中…")
                 armTimeout("服务发现", 8_000)
@@ -109,6 +112,7 @@ class GattProbeClient(context: Context) {
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            if (g !== gatt) return
             if (status != 0) {
                 fail("服务发现失败（status=$status）")
                 return
@@ -151,26 +155,32 @@ class GattProbeClient(context: Context) {
 
         @Deprecated("ABI 兼容保留（API<33 路径）")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (g !== gatt) return
             handleRead(c, runCatching { c.value }.getOrNull(), status)
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            if (g !== gatt) return
             handleRead(c, value, status)
         }
 
         @Deprecated("ABI 兼容保留（API<33 路径）")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+            if (g !== gatt) return
             handleNotify(c, runCatching { c.value }.getOrNull())
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+            if (g !== gatt) return
             handleNotify(c, value)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+            if (g !== gatt) return
             if (!d.uuid.equals(cccdUuid)) return
+            if (!awaitingDescriptor) return // 超时已跳过、迟到的应答:不再二次推进队列
+            awaitingDescriptor = false
             if (status != 0) BatteryBleLog.w("PROBE", "订阅描述符写入失败 status=$status char=${d.characteristic?.uuid}")
-            armTimeout("描述符", 5_000)
             notifyNext(g)
         }
     }
@@ -214,9 +224,11 @@ class GattProbeClient(context: Context) {
     }
 
     private fun notifyNext(g: BluetoothGatt) {
+        if (g !== gatt) return
         val next = notifyQueue.pollFirst()
         if (next == null) {
-            // 全部订阅完成：监听 12 秒收推送（部分 BMS 周期性主动推状态，3 秒可能错过）
+            // 全部订阅源处理完：清掉看门狗，监听 12 秒收推送（部分 BMS 周期性主动推状态）
+            cancelTimeout()
             _state.value = _state.value.copy(detail = "监听推送 12 秒…")
             handler.postDelayed({ finish("完成") }, 12_000)
             return
@@ -228,12 +240,29 @@ class GattProbeClient(context: Context) {
                 notifyNext(g)
                 return
             }
+            awaitingDescriptor = true
             runCatching { d.value = byteArrayOf(0x01, 0x00) }
-            if (!g.writeDescriptor(d)) {
+            val accepted = runCatching { g.writeDescriptor(d) }.getOrDefault(false)
+            if (!accepted) {
+                awaitingDescriptor = false
                 BatteryBleLog.w("PROBE", "订阅请求被拒 char=${next.uuid}，跳过")
                 notifyNext(g)
+                return
             }
+            // 单源应答看门狗：无响应=跳过该项继续（链路差时不一杆子打死整个探测）
+            cancelTimeout()
+            val r = Runnable {
+                if (_state.value.busy && awaitingDescriptor) {
+                    awaitingDescriptor = false
+                    BatteryBleLog.w("PROBE", "订阅源描述符无响应，跳过 char=${next.uuid}")
+                    val cur = gatt
+                    if (cur != null) notifyNext(cur)
+                }
+            }
+            timeoutRunnable = r
+            handler.postDelayed(r, 5_000)
         } catch (t: Throwable) {
+            awaitingDescriptor = false
             BatteryBleLog.w("PROBE", "订阅异常 char=${next.uuid} t=${t.message}，跳过")
             notifyNext(g)
         }
@@ -299,6 +328,7 @@ class GattProbeClient(context: Context) {
     private fun reset() {
         readQueue.clear()
         notifyQueue.clear()
+        awaitingDescriptor = false
         cancelTimeout()
     }
 

@@ -113,9 +113,10 @@ class BatteryBleScanner(private val context: Context) {
                         BatteryBleLog.i("BATT", "name=$name mac=$mac rssi=$rssi code=${cand.code} soc=${cand.soc}$detail")
                         emit(RadioEvent(name, mac, rssi, cand.soc, cand.code))
                     }
-                    BleBatteryParser.looksLikeBattery(name) -> {
+                    BleBatteryParser.looksLikeBattery(name) || BleBatteryParser.looksLikeCodeOnlyBattery(name) -> {
                         suspCount.incrementAndGet()
-                        BatteryBleLog.w("SUSP", "name=$name mac=$mac rssi=$rssi 疑似电池格式(未过严格解析)$detail")
+                        val tag = if (BleBatteryParser.looksLikeCodeOnlyBattery(name)) "疑似租电款(仅编号无电量)" else "疑似电池格式(未过严格解析)"
+                        BatteryBleLog.w("SUSP", "name=$name mac=$mac rssi=$rssi $tag$detail")
                         emit(RadioEvent(name, mac, rssi))
                     }
                     else -> {

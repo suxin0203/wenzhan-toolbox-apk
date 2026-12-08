@@ -121,4 +121,28 @@ class BleBatteryParserTest {
         assertFalse(BleBatteryParser.looksLikeBattery(null))
         assertFalse(BleBatteryParser.looksLikeBattery("ABC123SOC")) // SOC 后无数字
     }
+
+    // ===== looksLikeCodeOnlyBattery：租电款（2026-12-09 真机日志实证格式）=====
+
+    @Test
+    fun codeOnly_rentalSample_matches() {
+        // 真机实证样本：租电换电款 B310RENT00000B（AA:BB:CC:00:11:22，无 SOC 后缀）
+        assertTrue(BleBatteryParser.looksLikeCodeOnlyBattery("B310RENT00000B"))
+        assertTrue(BleBatteryParser.looksLikeCodeOnlyBattery("b310rent00000b")) // 大小写不敏感
+        // 私售款协议总是带 SOC 后缀，裸 14 位编号只会是租电款固件 → 同样命中
+        assertTrue(BleBatteryParser.looksLikeCodeOnlyBattery("B300DEMO00000A"))
+        // 私售款完整名（17 位）→ 不是"仅编号"，走严格解析路径
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("B300DEMO00000ASOC042"))
+    }
+
+    @Test
+    fun codeOnly_otherDevices_rejected() {
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("CAS6C3E2R8SF012371")) // 17 位
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("G6DAVGB"))            // 7 位
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("U-GWH2FDD"))          // 含连字符
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("AIMA-528C4C"))
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery(null))
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery(""))
+        assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("B3ZZZZXIC05D11"))     // B3 后非数字
+    }
 }

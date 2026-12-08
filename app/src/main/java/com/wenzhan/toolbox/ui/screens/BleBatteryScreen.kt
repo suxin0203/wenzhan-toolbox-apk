@@ -190,9 +190,10 @@ fun BleBatteryContent() {
         .filter { socFilter == null || it.soc == socFilter }
         .sortedWith(compareBy({ -(it.soc ?: 0) }, { if (brandOf(it.code!!) == "智霸") 0 else 1 }, { it.code!! }))
         .distinctBy { it.code } // 同一电池可能多个广播源（MAC 变化），按编号去重取最强信号
-    // 疑似电池：名字像"编号+SOC+数字"但没通过严格解析（如位数不对），供兼容性观察
+    // 疑似电池：名字像"编号+SOC+数字"但没通过严格解析（如位数不对），供兼容性观察；
+    // 2026-12-09 真机日志实证：租电换电款只广播 14 位编号无 SOC（B310RENT00000B），一并收进观察组
     val suspects = snapshot.values
-        .filter { it.rawName != null && it.code == null && BleBatteryParser.looksLikeBattery(it.rawName) }
+        .filter { it.rawName != null && it.code == null && (BleBatteryParser.looksLikeBattery(it.rawName) || BleBatteryParser.looksLikeCodeOnlyBattery(it.rawName)) }
         .distinctBy { it.rawName }
 
     Column(
@@ -361,10 +362,14 @@ fun BleBatteryContent() {
                         Text("暂无疑似设备", color = Dim, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
                     }
                     suspects.forEach { ev ->
+                        val codeOnly = BleBatteryParser.looksLikeCodeOnlyBattery(ev.rawName)
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(ev.rawName ?: "(无名)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                                 Text("${ev.mac} · ${ev.rssi}dBm", fontSize = 11.5.sp, color = Mut)
+                                if (codeOnly) {
+                                    Text("仅编号广播 · 疑似租电款（电量需连接读取）", fontSize = 11.5.sp, color = Warn)
+                                }
                             }
                         }
                         if (ev != suspects.last()) HorizontalDivider(color = Line)

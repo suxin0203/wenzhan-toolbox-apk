@@ -59,6 +59,19 @@ object BleBatteryParser {
         return digits.length in 1..4
     }
 
+    /**
+     * 租电款识别（2026-12-09 真机日志实证）：广播名 = 14 位智霸编号（B3 开头）但无 SOC 后缀。
+     * 实证样本：租电换电款 B310RENT00000B（AA:BB:CC:00:11:22，广播约35秒后休眠），
+     * 对照私售款 B300DEMO00000ASOC042。此类电池电量不在广播里（需 GATT 连接），
+     * 只进"其他可能是电池"观察组，标注"仅编号广播"。
+     */
+    fun looksLikeCodeOnlyBattery(name: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        val n = normalize(name)
+        return n.length == 14 && n[0] == 'B' && n[1] == '3' && n[2].isDigit() &&
+            n.substring(3).all { it.isDigit() || it in 'A'..'Z' }
+    }
+
     private fun tailToParsed(tailAfterSoc: String): Int? {
         if (tailAfterSoc.length != 3) return null
         if (!tailAfterSoc.all { it.isDigit() }) return null

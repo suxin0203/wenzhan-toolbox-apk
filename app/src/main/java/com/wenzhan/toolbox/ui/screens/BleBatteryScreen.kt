@@ -56,6 +56,7 @@ import androidx.core.content.ContextCompat
 import com.wenzhan.toolbox.core.blebattery.BatteryBleLog
 import com.wenzhan.toolbox.core.blebattery.BatteryBleScanner
 import com.wenzhan.toolbox.core.blebattery.BleBatteryParser
+import com.wenzhan.toolbox.core.blebattery.GattProbeClient
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.widget.BleWidgetService
 import com.wenzhan.toolbox.ui.theme.Acc
@@ -85,6 +86,8 @@ private fun maskCode(code: String): String = when {
 fun BleBatteryContent() {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
+    val prober = remember { GattProbeClient(context) }
+    val probeState by prober.state.collectAsState()
     val scanning by scanner.scanning.collectAsState()
 
     // 原始缓冲：扫描回调只写这里（不触发重组）；渲染走节流快照，避免列表闪烁
@@ -176,6 +179,7 @@ fun BleBatteryContent() {
     }
     DisposableEffect(Unit) {
         onDispose {
+            prober.cancel()
             scanner.stop()
             BatteryBleLog.i("PAGE_CLOSE", "离开页面,停止扫描")
         }
@@ -339,6 +343,21 @@ fun BleBatteryContent() {
                                 Text("--%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dim)
                             }
                             Spacer(Modifier.width(8.dp))
+                            // 深度探测入口(仅"仅编号广播"的租电款显示;默认不运行,手动触发,只读)
+                            if (ev.soc == null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (prober.probe(ev.mac)) {
+                                            message = "深度探测中（只读，完成自动断开）"
+                                        } else {
+                                            message = "已有探测在进行中，请等它结束"
+                                        }
+                                    },
+                                    enabled = !probeState.busy,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                ) { Text("探测", fontSize = 12.5.sp) }
+                                Spacer(Modifier.width(6.dp))
+                            }
                             OutlinedButton(onClick = { bindCode(ev.code!!) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
                                 Text("绑定", fontSize = 12.5.sp)
                             }
@@ -379,6 +398,55 @@ fun BleBatteryContent() {
                         }
                         if (ev != suspects.last()) HorizontalDivider(color = Line)
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        // ===== 深度探测（GATT，手动触发；分层设计：基础=被动广播（默认），深度=主动连接（显式点击））=====
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text("深度探测（GATT）", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(6.dp))
+            InfoDot("平时 APP 只做基础扫描（被动听电池广播），不连接任何设备。仅当附近列表出现「仅编号广播」的电池（如租电/换电款），你点它那行的「探测」按钮，才会主动连接该电池，把它愿意公开的数据读出来记进诊断日志（只读、不写入任何指令、完成自动断开）。用途：分析这类电池的电量藏在哪个数据格子里。")
+            Spacer(Modifier.weight(1f))
+            val phaseLabel = when (probeState.phase) {
+                GattProbeClient.Phase.IDLE -> "空闲"
+                GattProbeClient.Phase.CONNECTING -> "连接中"
+                GattProbeClient.Phase.DISCOVERING -> "发现服务"
+                GattProbeClient.Phase.READING -> "读取中"
+                GattProbeClient.Phase.NOTIFYING -> "监听中"
+                GattProbeClient.Phase.DONE -> "已完成"
+                GattProbeClient.Phase.FAILED -> "失败"
+            }
+            Text(
+                phaseLabel,
+                color = if (probeState.phase == GattProbeClient.Phase.FAILED) Warn else if (probeState.busy) Acc else Dim,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                // 常显提示：不点「探测」就只有基础功能，不会连接任何设备
+                Text(
+                    "默认只运行基础扫描（被动听广播），不连接任何设备。点列表里仅编号电池的「探测」才开始深度探测：只读不写、自动断开。",
+                    color = Mut, fontSize = 11.5.sp, lineHeight = 15.sp,
+                )
+                if (probeState.phase != GattProbeClient.Phase.IDLE) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "${probeState.mac ?: "--"} · ${probeState.detail}",
+                        color = if (probeState.phase == GattProbeClient.Phase.FAILED) Warn else Acc,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (probeState.phase == GattProbeClient.Phase.DONE) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("下一步：诊断日志 → 分享/导出发回，即可分析电量字段", color = Mut, fontSize = 11.5.sp)
                 }
             }
         }

@@ -54,10 +54,19 @@ class GattProbeClient(context: Context) {
     private var readQueue = ArrayDeque<BluetoothGattCharacteristic>()
     private var notifyQueue = ArrayDeque<BluetoothGattCharacteristic>()
     private var timeoutRunnable: Runnable? = null
+    private var retried = false // 连接被断开(status 8/133 常见抖动)自动重试一次,防用户反复手点
 
     private val cccdUuid: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    // 标准保留项 2A05(Service Changed):锁定固件上订阅必报 128,无分析价值,跳过
+    private val svcChangedUuid: UUID = UUID.fromString("00002a05-0000-1000-8000-00805f9b34fb")
 
     fun probe(mac: String): Boolean {
+        if (_state.value.busy) return false
+        retried = false
+        return start(mac)
+    }
+
+    private fun start(mac: String): Boolean {
         if (_state.value.busy) return false
         reset()
         _state.value = ProbeState(phase = Phase.CONNECTING, mac = mac, detail = "连接中…")
@@ -95,7 +104,7 @@ class GattProbeClient(context: Context) {
                 BatteryBleLog.i("PROBE", "GATT 已连接，开始发现服务")
                 g.discoverServices()
             } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
-                if (_state.value.busy) fail("连接中断（status=$status）")
+                if (_state.value.busy) fail("连接中断（status=$status）", retryable = true)
             }
         }
 
@@ -126,7 +135,7 @@ class GattProbeClient(context: Context) {
                     // 只记录,不读取:完整清单进日志(特征全 UUID,服务压缩 16 位短写)
                     BatteryBleLog.i("PROBE_SVC", "svc=${shortUuid(svc.uuid)} char=$uuid props=$flags")
                     if (flags.contains('R') && readQueue.size < 40) readQueue.add(c)
-                    if ((flags.contains('N') || flags.contains('I')) && notifyQueue.size < 8) notifyQueue.add(c)
+                    if ((flags.contains('N') || flags.contains('I')) && notifyQueue.size < 8 && c.uuid != svcChangedUuid) notifyQueue.add(c)
                 }
             }
             _state.value = _state.value.copy(
@@ -239,9 +248,18 @@ class GattProbeClient(context: Context) {
         disconnectQuietly()
     }
 
-    private fun fail(reason: String) {
+    private fun fail(reason: String, retryable: Boolean = false) {
         val mac = _state.value.mac
         BatteryBleLog.e("PROBE_FAIL", "mac=$mac $reason")
+        // 连接被对端断开(status 8/133 常见抖动):自动重试一次,免得用户反复手点
+        if (retryable && !retried && mac != null) {
+            retried = true
+            BatteryBleLog.i("PROBE_RETRY", "连接中断，自动重试一次")
+            disconnectQuietly()
+            _state.value = ProbeState(phase = Phase.FAILED, mac = mac, detail = "连接中断，自动重试…")
+            handler.postDelayed({ start(mac) }, 600)
+            return
+        }
         _state.value = ProbeState(phase = Phase.FAILED, mac = mac, detail = reason, services = _state.value.services)
         disconnectQuietly()
     }

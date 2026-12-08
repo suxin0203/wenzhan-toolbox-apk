@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * 日志规范（v0.7.1 整改：此前误写入 NiuBleLog 导致蓝牙电显导出为空，已改投 BatteryBleLog）：
  * - 每条广播一行全量记录：name/mac/rssi/服务UUID/厂商数据hex/服务数据hex/发射功率/原始载荷hex
- * - 分类行：BATT=电池格式命中  SUSP=疑似电池(含SOC但未过严格解析)  ADV=普通设备(含无名)
+ * - 分类行：BATT=电池格式命中  RENT=租电/换电款(仅编号无电量,可绑定)  SUSP=疑似电池(含SOC未过严格解析)  ADV=普通设备(含无名)
  * - SCAN_START 重置计数，SCAN_STOP 输出本次汇总（广播数/去重设备数/命中数），一眼判断扫没扫到
  */
 class BatteryBleScanner(private val context: Context) {
@@ -107,16 +107,26 @@ class BatteryBleScanner(private val context: Context) {
                 } catch (_: Throwable) {
                     null
                 }
+                val codeOnly = try {
+                    BleBatteryParser.extractCodeOnly(name)
+                } catch (_: Throwable) {
+                    null
+                }
                 when {
                     cand != null -> {
                         battCount.incrementAndGet()
                         BatteryBleLog.i("BATT", "name=$name mac=$mac rssi=$rssi code=${cand.code} soc=${cand.soc}$detail")
                         emit(RadioEvent(name, mac, rssi, cand.soc, cand.code))
                     }
-                    BleBatteryParser.looksLikeBattery(name) || BleBatteryParser.looksLikeCodeOnlyBattery(name) -> {
+                    codeOnly != null -> {
+                        // 租电/换电款(2026-12-09 实证):仅编号广播无电量,可绑定但显示"电量未知"
                         suspCount.incrementAndGet()
-                        val tag = if (BleBatteryParser.looksLikeCodeOnlyBattery(name)) "疑似租电款(仅编号无电量)" else "疑似电池格式(未过严格解析)"
-                        BatteryBleLog.w("SUSP", "name=$name mac=$mac rssi=$rssi $tag$detail")
+                        BatteryBleLog.w("RENT", "name=$name mac=$mac rssi=$rssi 仅编号广播(疑似换电款) code=$codeOnly$detail")
+                        emit(RadioEvent(name, mac, rssi, soc = null, code = codeOnly))
+                    }
+                    BleBatteryParser.looksLikeBattery(name) -> {
+                        suspCount.incrementAndGet()
+                        BatteryBleLog.w("SUSP", "name=$name mac=$mac rssi=$rssi 疑似电池格式(未过严格解析)$detail")
                         emit(RadioEvent(name, mac, rssi))
                     }
                     else -> {

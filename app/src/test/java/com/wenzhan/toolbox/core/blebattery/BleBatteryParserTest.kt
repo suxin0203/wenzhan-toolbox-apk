@@ -145,4 +145,27 @@ class BleBatteryParserTest {
         assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery(""))
         assertFalse(BleBatteryParser.looksLikeCodeOnlyBattery("B3ZZZZXIC05D11"))     // B3 后非数字
     }
+
+    // ===== extractCodeOnly：租电款编号提取（进绑定列表用）=====
+
+    @Test
+    fun codeOnlyExtract_rentalSample() {
+        assertEquals("B310RENT00000B", BleBatteryParser.extractCodeOnly("B310RENT00000B"))
+        assertEquals("B310RENT00000B", BleBatteryParser.extractCodeOnly("b310rent00000b"))
+    }
+
+    @Test
+    fun codeOnlyExtract_nonMatches() {
+        assertNull(BleBatteryParser.extractCodeOnly("B300DEMO00000ASOC042")) // 私售款走严格解析
+        assertNull(BleBatteryParser.extractCodeOnly("U-GWH2FDD"))
+        assertNull(BleBatteryParser.extractCodeOnly(null))
+    }
+
+    // ===== BleBrandRules：品牌规则表 =====
+
+    @Test
+    fun brandRules_noConfirmedRules_returnsNull() {
+        // 智租前缀唯一性未证实（样本 n=1），规则表为空 → UI 兜底显示通用"电池+编号"
+        assertNull(com.wenzhan.toolbox.core.blebattery.BleBrandRules.brandOfCodeOnly("B310RENT00000B"))
+    }
 }

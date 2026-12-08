@@ -182,18 +182,18 @@ fun BleBatteryContent() {
     }
 
     // 电池广播分类：已绑定 / 未绑定（电量降序稳定排序，满电在前）
+    // 2026-12-09 租电款适配:soc 为 null 的仅编号广播(换电款)同样进主列表,可绑定、显示"电量未知"
     val socFilter = socFilterText.toIntOrNull()
-    val batteryEvents = snapshot.values.filter { it.code != null && it.soc != null }
+    val batteryEvents = snapshot.values.filter { it.code != null }
     val bound = batteryEvents.filter { codes.contains(it.code!!.uppercase()) }
     val unbound = batteryEvents
         .filter { !codes.contains(it.code!!.uppercase()) }
         .filter { socFilter == null || it.soc == socFilter }
         .sortedWith(compareBy({ -(it.soc ?: 0) }, { if (brandOf(it.code!!) == "智霸") 0 else 1 }, { it.code!! }))
         .distinctBy { it.code } // 同一电池可能多个广播源（MAC 变化），按编号去重取最强信号
-    // 疑似电池：名字像"编号+SOC+数字"但没通过严格解析（如位数不对），供兼容性观察；
-    // 2026-12-09 真机日志实证：租电换电款只广播 14 位编号无 SOC（B310RENT00000B），一并收进观察组
+    // 疑似电池：名字像"编号+SOC+数字"但没通过严格解析（如位数不对），供兼容性观察
     val suspects = snapshot.values
-        .filter { it.rawName != null && it.code == null && (BleBatteryParser.looksLikeBattery(it.rawName) || BleBatteryParser.looksLikeCodeOnlyBattery(it.rawName)) }
+        .filter { it.rawName != null && it.code == null && BleBatteryParser.looksLikeBattery(it.rawName) }
         .distinctBy { it.rawName }
 
     Column(
@@ -254,7 +254,9 @@ fun BleBatteryContent() {
                         Spacer(Modifier.height(6.dp))
                         if (ev != null) {
                             Text(
-                                "${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}",
+                                "${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}" +
+                                    // 租电款(仅编号广播):标明电量未知的原因
+                                    if (ev.soc == null) " · 仅编号广播（该型号广播不含电量）" else "",
                                 fontSize = 12.sp, color = Mut,
                             )
                         } else {
@@ -310,25 +312,32 @@ fun BleBatteryContent() {
                         )
                     }
                     unbound.forEach { ev ->
+                        // 租电款(仅编号无电量):品牌按规则表命中显示,未命中通用"电池";电量列显示 --%
+                        val brandLabel = if (ev.soc != null) brandOf(ev.code!!)
+                        else com.wenzhan.toolbox.core.blebattery.BleBrandRules.brandOfCodeOnly(ev.code!!) ?: "电池"
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(brandOf(ev.code!!), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
+                                    Text(brandLabel, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
                                     Spacer(Modifier.width(6.dp))
                                     Text(maskCode(ev.code!!), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                                 }
-                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}", fontSize = 11.5.sp, color = Mut)
+                                Text("${ev.mac} · ${ev.rssi}dBm · ${TIME_FMT.format(Date(ev.timeMs))}" + if (ev.soc == null) " · 仅编号广播" else "", fontSize = 11.5.sp, color = Mut)
                             }
-                            Text(
-                                "${ev.soc}%",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = when {
-                                    (ev.soc ?: 0) < 20 -> Color(0xFFC0392F)
-                                    (ev.soc ?: 0) <= 30 -> Color(0xFFB26A00)
-                                    else -> Acc
-                                },
-                            )
+                            if (ev.soc != null) {
+                                Text(
+                                    "${ev.soc}%",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        (ev.soc ?: 0) < 20 -> Color(0xFFC0392F)
+                                        (ev.soc ?: 0) <= 30 -> Color(0xFFB26A00)
+                                        else -> Acc
+                                    },
+                                )
+                            } else {
+                                Text("--%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dim)
+                            }
                             Spacer(Modifier.width(8.dp))
                             OutlinedButton(onClick = { bindCode(ev.code!!) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
                                 Text("绑定", fontSize = 12.5.sp)
@@ -362,14 +371,10 @@ fun BleBatteryContent() {
                         Text("暂无疑似设备", color = Dim, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
                     }
                     suspects.forEach { ev ->
-                        val codeOnly = BleBatteryParser.looksLikeCodeOnlyBattery(ev.rawName)
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(ev.rawName ?: "(无名)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                                 Text("${ev.mac} · ${ev.rssi}dBm", fontSize = 11.5.sp, color = Mut)
-                                if (codeOnly) {
-                                    Text("仅编号广播 · 疑似租电款（电量需连接读取）", fontSize = 11.5.sp, color = Warn)
-                                }
                             }
                         }
                         if (ev != suspects.last()) HorizontalDivider(color = Line)

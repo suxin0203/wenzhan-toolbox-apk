@@ -31,7 +31,7 @@ import java.util.UUID
 @SuppressLint("MissingPermission") // 调用前由 UI 保证蓝牙权限（复用扫描的权限检查）
 class GattProbeClient(context: Context) {
 
-    enum class Phase { IDLE, CONNECTING, DISCOVERING, READING, NOTIFYING, DONE, FAILED }
+    enum class Phase { IDLE, CONNECTING, DISCOVERING, READING, QUERYING, NOTIFYING, DONE, FAILED }
 
     data class ProbeState(
         val phase: Phase = Phase.IDLE,
@@ -42,7 +42,7 @@ class GattProbeClient(context: Context) {
         val readOk: Int = 0,
         val notifyMsgs: Int = 0,
     ) {
-        val busy: Boolean get() = phase in setOf(Phase.CONNECTING, Phase.DISCOVERING, Phase.READING, Phase.NOTIFYING)
+        val busy: Boolean get() = phase in setOf(Phase.CONNECTING, Phase.DISCOVERING, Phase.READING, Phase.QUERYING, Phase.NOTIFYING)
     }
 
     private val appContext = context.applicationContext
@@ -56,10 +56,24 @@ class GattProbeClient(context: Context) {
     private var timeoutRunnable: Runnable? = null
     private var retried = false // 连接被断开(status 8/133 常见抖动)自动重试一次,防用户反复手点
     private var awaitingDescriptor = false // 已发出 CCCD 写、尚未收到应答;防超时跳过与迟到应答双推进
+    private var gen = 0 // 探测代际:重开/中止时自增,作废所有已排队的延时任务(防陈旧任务串扰)
+    private var writeQueue = ArrayDeque<BluetoothGattCharacteristic>() // 私有服务的写通道(试探查询用)
 
     private val cccdUuid: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     // 标准保留项 2A05(Service Changed):锁定固件上订阅必报 128,无分析价值,跳过
     private val svcChangedUuid: UUID = UUID.fromString("00002a05-0000-1000-8000-00805f9b34fb")
+
+    // 路线B试探查询帧(用户已批准,2026-12-09):全部为"读语义"查询,无设置/解锁类指令
+    private val queryFrames: List<Pair<String, ByteArray>> = listOf(
+        // 佳源JBD系 BMS 读基本信息(电压/电流/SOC),国产两轮车电池最常见
+        "JBD基本信息" to byteArrayOf(
+            0xDD.toByte(), 0xA5.toByte(), 0x03, 0x00, 0xFF.toByte(), 0xFC.toByte(), 0xFD.toByte(), 0xFE.toByte(),
+        ),
+        // Modbus RTU 读保持寄存器(从机1,10个),部分 BMS 走 Modbus
+        "Modbus读寄存器" to byteArrayOf(0x01, 0x03, 0x00, 0x00, 0x00, 0x0A, 0xC5.toByte(), 0xCD.toByte()),
+        // 飞易通模块版本(若模块保留 AT 口,可证实透传桥身份)
+        "模块版本AT" to "AT+GMR\r\n".toByteArray(Charsets.US_ASCII),
+    )
 
     fun probe(mac: String): Boolean {
         if (_state.value.busy) return false
@@ -140,6 +154,11 @@ class GattProbeClient(context: Context) {
                     BatteryBleLog.i("PROBE_SVC", "svc=${shortUuid(svc.uuid)} char=$uuid props=$flags")
                     if (flags.contains('R') && readQueue.size < 40) readQueue.add(c)
                     if ((flags.contains('N') || flags.contains('I')) && notifyQueue.size < 8 && c.uuid != svcChangedUuid) notifyQueue.add(c)
+                    // 私有服务(非 1800/1801 标准)的写通道 → 试探查询用
+                    val svcShort = shortUuid(svc.uuid)
+                    if (svcShort != "1800" && svcShort != "1801" &&
+                        (flags.contains('W') || flags.contains('w')) && writeQueue.size < 4
+                    ) writeQueue.add(c)
                 }
             }
             _state.value = _state.value.copy(
@@ -185,6 +204,74 @@ class GattProbeClient(context: Context) {
         }
     }
 
+    /** 只监听不询问：12 秒收推送（部分 BMS 周期性主动推状态）。 */
+    private fun listenOnly(g: BluetoothGatt) {
+        if (g !== gatt) return
+        cancelTimeout()
+        _state.value = _state.value.copy(detail = "监听推送 12 秒…")
+        val myGen = gen
+        handler.postDelayed({ if (gen == myGen && g === gatt) finish("完成") }, 12_000)
+    }
+
+    /** 路线B：向私有写通道试探常见读语义查询帧，每帧间隔 2.5 秒听应答（PROBE_NOTIFY 收录）。 */
+    private fun beginQueries(g: BluetoothGatt) {
+        if (g !== gatt) return
+        _state.value = _state.value.copy(phase = Phase.QUERYING, detail = "试探查询帧…")
+        BatteryBleLog.i(
+            "PROBE",
+            "开始试探查询帧（只读语义：JBD基本信息/Modbus读寄存器/模块版本AT），写通道 ${writeQueue.size} 个，应答见 PROBE_NOTIFY 行",
+        )
+        sendQuery(g)
+    }
+
+    private fun sendQuery(g: BluetoothGatt) {
+        if (g !== gatt || _state.value.phase != Phase.QUERYING) return
+        val ch = writeQueue.firstOrNull() ?: run {
+            // 写通道全部试探完 → 纯监听收尾
+            writeQueue.clear()
+            listenOnly(g)
+            return
+        }
+        val myGen = gen
+        var delay = 0L
+        for ((name, frame) in queryFrames) {
+            handler.postDelayed({
+                if (gen != myGen || g !== gatt || _state.value.phase != Phase.QUERYING) return@postDelayed
+                try {
+                    val ok = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        // API 33+ 返回 int 状态码（0=成功）
+                        runCatching {
+                            g.writeCharacteristic(ch, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
+                        }.getOrDefault(false)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            ch.value = frame
+                            @Suppress("DEPRECATION")
+                            g.writeCharacteristic(ch)
+                        }.getOrDefault(false)
+                    }
+                    if (ok) {
+                        BatteryBleLog.i("PROBE_TX", "char=${ch.uuid} frame=$name value=${frame.toHex()}（${frame.size}字节）")
+                    } else {
+                        BatteryBleLog.w("PROBE_TX", "char=${ch.uuid} frame=$name 系统拒绝写入，跳过")
+                    }
+                } catch (t: Throwable) {
+                    BatteryBleLog.w("PROBE_TX", "char=${ch.uuid} frame=$name 异常 t=${t.message}，跳过")
+                }
+            }, delay)
+            delay += 2_500
+        }
+        // 本通道所有帧发完后推进到下一个写通道
+        handler.postDelayed({
+            if (gen != myGen || g !== gatt || _state.value.phase != Phase.QUERYING) return@postDelayed
+            writeQueue.pollFirst()
+            sendQuery(g)
+        }, delay)
+    }
+
+
     private fun handleRead(c: BluetoothGattCharacteristic, value: ByteArray?, status: Int) {
         if (_state.value.phase != Phase.READING) return
         val hex = value?.toHex() ?: ""
@@ -217,7 +304,8 @@ class GattProbeClient(context: Context) {
     }
 
     private fun handleNotify(c: BluetoothGattCharacteristic, value: ByteArray?) {
-        if (_state.value.phase != Phase.NOTIFYING) return
+        // QUERYING 也要收:试探查询帧的应答就在这个阶段回来
+        if (_state.value.phase != Phase.NOTIFYING && _state.value.phase != Phase.QUERYING) return
         val s = _state.value
         _state.value = s.copy(notifyMsgs = s.notifyMsgs + 1)
         BatteryBleLog.i("PROBE_NOTIFY", "char=${c.uuid} value=${value?.toHex() ?: ""}")
@@ -227,10 +315,9 @@ class GattProbeClient(context: Context) {
         if (g !== gatt) return
         val next = notifyQueue.pollFirst()
         if (next == null) {
-            // 全部订阅源处理完：清掉看门狗，监听 12 秒收推送（部分 BMS 周期性主动推状态）
+            // 全部订阅源处理完：清掉看门狗 → 有写通道就试探查询帧（路线B，读语义），否则直接监听
             cancelTimeout()
-            _state.value = _state.value.copy(detail = "监听推送 12 秒…")
-            handler.postDelayed({ finish("完成") }, 12_000)
+            if (writeQueue.isEmpty()) listenOnly(g) else beginQueries(g)
             return
         }
         try {
@@ -326,8 +413,10 @@ class GattProbeClient(context: Context) {
     }
 
     private fun reset() {
+        gen++
         readQueue.clear()
         notifyQueue.clear()
+        writeQueue.clear()
         awaitingDescriptor = false
         cancelTimeout()
     }

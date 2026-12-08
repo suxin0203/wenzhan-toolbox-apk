@@ -409,13 +409,14 @@ fun BleBatteryContent() {
             Spacer(Modifier.width(6.dp))
             Text("深度探测（GATT）", color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(6.dp))
-            InfoDot("平时 APP 只做基础扫描（被动听电池广播），不连接任何设备。仅当附近列表出现「仅编号广播」的电池（如租电/换电款），你点它那行的「探测」按钮，才会主动连接该电池，把它愿意公开的数据读出来记进诊断日志（只读、不写入任何指令、完成自动断开）。用途：分析这类电池的电量藏在哪个数据格子里。")
+            InfoDot("平时 APP 只做基础扫描（被动听电池广播），不连接任何设备。仅当附近列表出现「仅编号广播」的电池（如租电/换电款），你点它那行的「探测」按钮，才会主动连接该电池：读取它公开的数据格，并向电池的指令口发送几组常见的只读查询指令（如读取基本信息），收到任何应答都会记进诊断日志。不发送设置/解锁/控制类指令，完成自动断开。用途：分析这类电池的电量藏在哪。")
             Spacer(Modifier.weight(1f))
             val phaseLabel = when (probeState.phase) {
                 GattProbeClient.Phase.IDLE -> "空闲"
                 GattProbeClient.Phase.CONNECTING -> "连接中"
                 GattProbeClient.Phase.DISCOVERING -> "发现服务"
                 GattProbeClient.Phase.READING -> "读取中"
+                GattProbeClient.Phase.QUERYING -> "试探查询"
                 GattProbeClient.Phase.NOTIFYING -> "监听中"
                 GattProbeClient.Phase.DONE -> "已完成"
                 GattProbeClient.Phase.FAILED -> "失败"
@@ -432,7 +433,7 @@ fun BleBatteryContent() {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 // 常显提示：不点「探测」就只有基础功能，不会连接任何设备
                 Text(
-                    "默认只运行基础扫描（被动听广播），不连接任何设备。点列表里仅编号电池的「探测」才开始深度探测：只读不写、自动断开。",
+                    "默认只运行基础扫描（被动听广播），不连接任何设备。点列表里仅编号电池的「探测」才开始深度探测：读取公开数据 + 发送只读查询指令（无设置/解锁类指令），自动断开。",
                     color = Mut, fontSize = 11.5.sp, lineHeight = 15.sp,
                 )
                 if (probeState.phase != GattProbeClient.Phase.IDLE) {

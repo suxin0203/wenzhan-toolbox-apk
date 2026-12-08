@@ -267,7 +267,21 @@ fun BleBatteryContent() {
                             Text("尚未扫描到该电池广播", fontSize = 12.sp, color = Dim)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("解绑", fontSize = 12.5.sp, color = Dim, modifier = Modifier.clickable { unbind(c) })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("解绑", fontSize = 12.5.sp, color = Dim, modifier = Modifier.clickable { unbind(c) })
+                            // 深度探测:已绑定卡也可探测(协议调查用,如私售款家族协议验证)
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                "探测",
+                                fontSize = 12.5.sp,
+                                color = if (ev != null && !probeState.busy) Acc else Dim,
+                                modifier = Modifier
+                                    .clickable(enabled = ev != null && !probeState.busy) {
+                                        if (prober.probe(ev!!.mac)) message = "深度探测中（只读+查询帧，完成自动断开）"
+                                        else message = "已有探测在进行中，请等它结束"
+                                    },
+                            )
+                        }
                     }
                     if (soc != null) {
                         Row(verticalAlignment = Alignment.Bottom) {

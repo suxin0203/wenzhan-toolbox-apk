@@ -12,18 +12,25 @@ import java.util.Locale
  * 内测期要求全量保存：扫描到的每条广播（含非电池设备名）、解析成功/失败、
  * 绑定操作、权限/蓝牙异常全部记录，用户导出后可离线回放分析。
  *
- * - 内存环形 2000 条 + 追加落盘 `ble_logs/ble_battery.log`（跨会话累计）
+ * - 内存环形 4000 条 + 追加落盘 `ble_logs/ble_battery.log`（跨会话累计；init 时超 4MB 归档为 .old 防无限膨胀）
  * - 未 init 时仅记内存（纯 JVM 单测可用）
  */
 object BatteryBleLog {
 
-    private const val MAX = 2000
+    private const val MAX = 4000
     private val buffer = ArrayDeque<String>(MAX)
     @Volatile private var dir: File? = null
     private val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.CHINA)
 
     fun init(logDir: File?) {
         dir = logDir?.apply { mkdirs() }
+        // 落盘防无限膨胀：超 4MB 归档一代（.old）后重开，近期历史仍在、跨月不撑爆私有目录
+        val f = dir?.let { File(it, "ble_battery.log") }
+        if (f != null && f.exists() && f.length() > 4L * 1024 * 1024) {
+            val old = File(dir, "ble_battery.log.old")
+            if (old.exists()) old.delete()
+            runCatching { f.renameTo(old) }
+        }
     }
 
     fun i(event: String, detail: String = "") = log("I", event, detail)

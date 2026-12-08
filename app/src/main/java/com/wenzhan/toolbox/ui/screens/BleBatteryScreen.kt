@@ -421,7 +421,11 @@ fun BleBatteryContent() {
         Spacer(Modifier.height(4.dp))
         AnimatedVisibility(visible = logExpanded, enter = androidx.compose.animation.expandVertically(animationSpec = tween(220)), exit = androidx.compose.animation.shrinkVertically(animationSpec = tween(220))) {
             OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)) {
+                    // v0.7.1 整改:说明日志内容与用法,导出前先看「扫描已停止」汇总行
+                    Text("全量记录周边广播（含厂商数据 / 原始载荷），可导出离线分析；「扫描已停止」行有本次汇总", color = Mut, fontSize = 11.5.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth()) {
                     // v0.7.1 二轮反馈:按钮两字防换行 + 紧凑内边距,三按钮必单行
                     OutlinedButton(
                         onClick = {
@@ -461,6 +465,7 @@ fun BleBatteryContent() {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f),
                     ) { Text("清空", fontSize = 13.sp) }
+                    }
                 }
             }
         }

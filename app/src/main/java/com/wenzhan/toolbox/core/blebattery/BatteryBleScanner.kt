@@ -7,21 +7,28 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import com.wenzhan.toolbox.core.niu.NiuBleLog
 import kotlinx.coroutines.flow.SharedFlow
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 电池广播扫描器：只扫描解析，不建立连接（协议即设备名）。
  *
  * 设计取舍：
- * - 不按 0xFFF0 服务 UUID 过滤：内测期需要看到周边全部广播名以验证格式假设，
- *   过滤交给解析层（extractCandidate/parseBattery），全量日志佐证
- * - 前台 LOW_LATENCY：电量广播间隔几百 ms，低延迟模式抓得最全；内测页面用完即停
+ * - 不按 0xFFF0 服务 UUID 过滤：内测期需要看到周边全部广播以验证格式假设、
+ *   排查未适配电池（如租电/换电款），过滤交给解析层（extractCandidate/parseBattery）
+ * - 前台 BALANCED：系统约 1s 批量回调一次——电量广播本来更新就慢，低延迟只会刷屏费电
  * - 所有系统回调异常（权限撤销/蓝牙半路关闭）转成用户可读错误，不抛出
+ *
+ * 日志规范（v0.7.1 整改：此前误写入 NiuBleLog 导致蓝牙电显导出为空，已改投 BatteryBleLog）：
+ * - 每条广播一行全量记录：name/mac/rssi/服务UUID/厂商数据hex/服务数据hex/发射功率/原始载荷hex
+ * - 分类行：BATT=电池格式命中  SUSP=疑似电池(含SOC但未过严格解析)  ADV=普通设备(含无名)
+ * - SCAN_START 重置计数，SCAN_STOP 输出本次汇总（广播数/去重设备数/命中数），一眼判断扫没扫到
  */
 class BatteryBleScanner(private val context: Context) {
 
@@ -46,6 +53,12 @@ class BatteryBleScanner(private val context: Context) {
 
     private var callback: ScanCallback? = null
 
+    // 本次扫描会话计数（SCAN_STOP 汇总用）
+    private val advCount = AtomicInteger()
+    private val battCount = AtomicInteger()
+    private val suspCount = AtomicInteger()
+    private val seenMacs: MutableSet<String> = Collections.synchronizedSet(HashSet())
+
     fun permissionsOk(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
             PackageManager.PERMISSION_GRANTED &&
@@ -61,15 +74,15 @@ class BatteryBleScanner(private val context: Context) {
     fun start(): String? {
         if (!permissionsOk()) {
             val msg = "缺少「附近的设备」蓝牙权限，请在系统设置中允许后重试"
-            NiuBleLog.e("PERMISSION", "start rejected: 权限不足")
+            BatteryBleLog.e("PERMISSION", "start rejected: 权限不足")
             return msg
         }
         val ad = adapter() ?: run {
-            NiuBleLog.e("ADAPTER", "设备无蓝牙适配器")
+            BatteryBleLog.e("ADAPTER", "设备无蓝牙适配器")
             return "该设备不支持蓝牙"
         }
         if (!ad.isEnabled) {
-            NiuBleLog.w("BLUETOOTH", "蓝牙未开启")
+            BatteryBleLog.w("BLUETOOTH", "蓝牙未开启")
             return "蓝牙未开启，请先打开系统蓝牙"
         }
         if (_scanning.value) return null
@@ -82,16 +95,34 @@ class BatteryBleScanner(private val context: Context) {
                 }
                 val mac = result.device?.address ?: return
                 val rssi = result.rssi
-                NiuBleLog.i("ADV", "name=$name mac=$mac rssi=$rssi")
-                val cand = BleBatteryParser.extractCandidate(name)
-                val ev = if (cand != null) {
-                    NiuBleLog.i("PARSE", "电池广播 code=${cand.code} soc=${cand.soc} mac=$mac")
-                    RadioEvent(name, mac, rssi, cand.soc, cand.code)
-                } else {
-                    if (!name.isNullOrBlank()) NiuBleLog.i("SKIP", "非电池格式 name=$name mac=$mac")
-                    RadioEvent(name, mac, rssi)
+                val detail = try {
+                    advDetail(result)
+                } catch (_: Throwable) {
+                    ""
                 }
-                if (!_events.tryEmit(ev)) NiuBleLog.w("EVENT", "事件流缓冲满，丢弃 mac=$mac")
+                advCount.incrementAndGet()
+                seenMacs.add(mac)
+                val cand = try {
+                    BleBatteryParser.extractCandidate(name)
+                } catch (_: Throwable) {
+                    null
+                }
+                when {
+                    cand != null -> {
+                        battCount.incrementAndGet()
+                        BatteryBleLog.i("BATT", "name=$name mac=$mac rssi=$rssi code=${cand.code} soc=${cand.soc}$detail")
+                        emit(RadioEvent(name, mac, rssi, cand.soc, cand.code))
+                    }
+                    BleBatteryParser.looksLikeBattery(name) -> {
+                        suspCount.incrementAndGet()
+                        BatteryBleLog.w("SUSP", "name=$name mac=$mac rssi=$rssi 疑似电池格式(未过严格解析)$detail")
+                        emit(RadioEvent(name, mac, rssi))
+                    }
+                    else -> {
+                        BatteryBleLog.i("ADV", "name=$name mac=$mac rssi=$rssi$detail")
+                        emit(RadioEvent(name, mac, rssi))
+                    }
+                }
             }
 
             override fun onScanFailed(errorCode: Int) {
@@ -102,12 +133,12 @@ class BatteryBleScanner(private val context: Context) {
                     3 -> "蓝牙内部错误，请重试"
                     else -> "扫描失败（代码 $errorCode）"
                 }
-                NiuBleLog.e("SCAN_FAIL", "errorCode=$errorCode msg=$msg")
+                BatteryBleLog.e("SCAN_FAIL", "errorCode=$errorCode msg=$msg")
                 _errors.tryEmit(msg)
             }
         }
         return try {
-            // 内测期不过滤：全收广播（日志全量留存周边设备名供离线分析），识别交给解析层。
+            // 内测期不过滤：全收广播（日志全量留存周边设备供离线分析），识别交给解析层。
             // BALANCED：系统约 1s 批量回调一次——电量广播本来更新就慢，低延迟模式只会刷屏费电
             val settings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
@@ -115,12 +146,13 @@ class BatteryBleScanner(private val context: Context) {
             ad.bluetoothLeScanner?.startScan(null, settings, cb)
                 ?: return "蓝牙未就绪，请开关一次系统蓝牙后重试"
             callback = cb
+            advCount.set(0); battCount.set(0); suspCount.set(0); seenMacs.clear()
             _scanning.value = true
-            NiuBleLog.i("SCAN_START", "电池广播扫描已启动（无过滤）")
+            BatteryBleLog.i("SCAN_START", "电池广播扫描已启动（无过滤，BALANCED）")
             null
         } catch (t: Throwable) {
             callback = null
-            NiuBleLog.e("SCAN_START", "异常 t=${t.message}")
+            BatteryBleLog.e("SCAN_START", "异常 t=${t.message}")
             "扫描启动失败：${t.message ?: "未知错误"}"
         }
     }
@@ -130,10 +162,48 @@ class BatteryBleScanner(private val context: Context) {
         try {
             adapter()?.bluetoothLeScanner?.stopScan(cb)
         } catch (t: Throwable) {
-            NiuBleLog.w("SCAN_STOP", "停止异常 t=${t.message}")
+            BatteryBleLog.w("SCAN_STOP", "停止异常 t=${t.message}")
         }
         callback = null
         _scanning.value = false
-        NiuBleLog.i("SCAN_STOP", "扫描已停止")
+        BatteryBleLog.i(
+            "SCAN_STOP",
+            "扫描已停止 本次广播=${advCount.get()}条 设备=${seenMacs.size}台(去重) 电池命中=${battCount.get()} 疑似=${suspCount.get()}",
+        )
     }
+
+    private fun emit(ev: RadioEvent) {
+        if (!_events.tryEmit(ev)) BatteryBleLog.w("EVENT", "事件流缓冲满，丢弃 mac=${ev.mac}")
+    }
+
+    /** 一条广播的全部可读字段（服务UUID/厂商数据/服务数据/发射功率/原始载荷），供离线协议分析。 */
+    private fun advDetail(result: ScanResult): String {
+        val rec = result.scanRecord ?: return ""
+        val sb = StringBuilder()
+        rec.serviceUuids?.takeIf { it.isNotEmpty() }?.let { svcs ->
+            sb.append(" svc=").append(svcs.joinToString("/") { uuidShort(it) })
+        }
+        val mfr = rec.manufacturerSpecificData
+        if (mfr != null) {
+            for (i in 0 until mfr.size()) {
+                sb.append(" mfr=0x").append("%04X".format(mfr.keyAt(i))).append(':')
+                sb.append(mfr.valueAt(i)?.toHexString() ?: "")
+            }
+        }
+        rec.serviceData?.forEach { (uuid, data) ->
+            sb.append(" sd=").append(uuidShort(uuid)).append(':').append(data?.toHexString() ?: "")
+        }
+        if (result.txPower != Int.MIN_VALUE) sb.append(" tx=").append(result.txPower)
+        rec.getBytes()?.takeIf { it.isNotEmpty() }?.let { sb.append(" raw=").append(it.toHexString()) }
+        return sb.toString()
+    }
+
+    /** 标准 128 位 Base UUID 压缩为 16 位短写（0000fff0-…→FFF0），自定义 UUID 保留全串。 */
+    private fun uuidShort(u: ParcelUuid): String {
+        val s = u.uuid.toString()
+        return if (s.startsWith("0000") && s.endsWith("-0000-1000-8000-00805f9b34fb"))
+            s.substring(4, 8).uppercase() else s
+    }
+
+    private fun ByteArray.toHexString(): String = joinToString("") { "%02X".format(it) }
 }

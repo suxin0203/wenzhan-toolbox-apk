@@ -193,7 +193,7 @@ class GattProbeClient(context: Context) {
     private fun readNext(g: BluetoothGatt) {
         val next = readQueue.pollFirst()
         if (next == null) {
-            _state.value = _state.value.copy(phase = Phase.NOTIFYING, detail = "订阅监听 3 秒…")
+            _state.value = _state.value.copy(phase = Phase.NOTIFYING, detail = "订阅推送源…")
             BatteryBleLog.i("PROBE", "读取完毕（成功${_state.value.readOk}项），开始订阅推送源")
             armTimeout("订阅", 5_000)
             notifyNext(g)
@@ -216,8 +216,9 @@ class GattProbeClient(context: Context) {
     private fun notifyNext(g: BluetoothGatt) {
         val next = notifyQueue.pollFirst()
         if (next == null) {
-            // 全部订阅完成：监听 3 秒收推送后收尾
-            handler.postDelayed({ finish("完成") }, 3_000)
+            // 全部订阅完成：监听 12 秒收推送（部分 BMS 周期性主动推状态，3 秒可能错过）
+            _state.value = _state.value.copy(detail = "监听推送 12 秒…")
+            handler.postDelayed({ finish("完成") }, 12_000)
             return
         }
         try {

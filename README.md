@@ -115,6 +115,8 @@ cd WenzhanToolbox
 # 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
+> 🔑 **接口密钥**：出于合规考虑，「智霸锂电」的接口签名密钥不随源码分发。构建前请在项目根目录 `local.properties`（或环境变量）中配置 `wz.memberSecret` 与 `wz.memberAppKey` 两项，即可启用联网查询；未配置时其余功能不受影响。
+
 > 版本号规则：`versionCode` 取构建当天日期自动生成，`versionName` 随功能版本演进。
 
 ## ⚠️ 免责声明

@@ -1,5 +1,6 @@
 package com.wenzhan.toolbox.core.battery
 
+import com.wenzhan.toolbox.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -7,12 +8,12 @@ import java.util.UUID
 
 /**
  * 会员短信登录客户端（member.zhizukj.com）。
- * 签名公式从小程序 signatureMember（vendor.js 模块 9543）还原，并已用 2026-09-05 两条真实抓包向量核对命中：
+ * 签名公式从小程序 signatureMember（vendor.js 模块 9543）还原：
  *   sign = sha1(MEMBER_SECRET_KEY + MEMBER_APP_KEY + nonce + time + clientId)
- * 请求结构（与抓包一致）：
+ * 请求结构：
  *   POST /smsCode?appKey={time}&mobile=..&channel=39&time={time}
  *   POST /smsLogin?appKey={time}&mobile=..&smsCode=..&channel=39&time={time}
- *   headers: appKey=[已移除], sign, nonce, time, clientId, Content-Type: application/json
+ *   headers: appKey={APP_KEY}, sign, nonce, time, clientId, Content-Type: application/json
  *   body: {"appKey":{time},"mobile":"..","smsCode":".."(仅登录),"channel":39,"time":{time}}
  */
 class MemberClient {
@@ -83,8 +84,12 @@ class MemberClient {
 
     companion object {
         const val LOGIN_URL = "https://member.zhizukj.com"
-        const val MEMBER_SECRET_KEY = "[已移除]"
-        const val MEMBER_APP_KEY = "[已移除]"
+
+        // 接口签名密钥：出于合规考虑不随源码分发（开源准备）。
+        // 构建时从 local.properties 注入：wz.memberSecret / wz.memberAppKey（或同名环境变量）。
+        // 未配置时为空串，联网查询功能将提示不可用，其余功能不受影响。
+        val MEMBER_SECRET_KEY: String = BuildConfig.WZ_MEMBER_SECRET
+        val MEMBER_APP_KEY: String = BuildConfig.WZ_MEMBER_APP_KEY
 
         fun sha1Hex(s: String): String =
             MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8))

@@ -1,4 +1,5 @@
 import java.time.LocalDate
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -22,6 +23,16 @@ android {
         val d = LocalDate.now()
         versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
         versionName = "0.7.1"
+        // 接口签名密钥（开源脱敏）：真实值放 local.properties(wz.memberSecret/wz.memberAppKey)
+        // 或同名环境变量，不随源码分发；未配置时为空串，联网查询功能提示不可用。
+        val lp = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { stream -> load(stream) }
+        }
+        val memberSecret = lp.getProperty("wz.memberSecret") ?: System.getenv("WZ_MEMBER_SECRET") ?: ""
+        val memberAppKey = lp.getProperty("wz.memberAppKey") ?: System.getenv("WZ_MEMBER_APP_KEY") ?: ""
+        buildConfigField("String", "WZ_MEMBER_SECRET", "\"$memberSecret\"")
+        buildConfigField("String", "WZ_MEMBER_APP_KEY", "\"$memberAppKey\"")
     }
 
     buildTypes {

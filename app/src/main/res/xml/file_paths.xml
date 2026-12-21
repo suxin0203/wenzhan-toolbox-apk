@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.8.x 应用内更新：FileProvider 共享更新 APK（系统安装器临时读取） -->
+<paths>
+    <external-files-path name="update" path="." />
+    <cache-path name="cache" path="." />
+</paths>

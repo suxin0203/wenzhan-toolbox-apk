@@ -20,6 +20,12 @@ import com.wenzhan.toolbox.ui.theme.ToolboxTheme
 import com.wenzhan.toolbox.ui.theme.isDarkTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // v0.8.x 应用内更新：从「安装未知应用」授权页回来后自动继续安装
+        com.wenzhan.toolbox.core.update.UpdateManager.onHostResumed(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppStore.init(applicationContext)

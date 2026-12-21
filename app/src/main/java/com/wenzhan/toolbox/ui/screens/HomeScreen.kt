@@ -91,12 +91,14 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
         // 断网兜底:持久化的强制更新(此前任一次在线拉到过)断网时继续弹,无法绕过
         ?: AppStore.forcedUpdateJson?.let { RemoteConfigClient.parseUpdate(it) }
             ?.takeIf { it.forceUpdate && RemoteConfigClient.shouldUpgrade(it.versionName, BuildConfig.VERSION_NAME) }
+    /* v0.8.x 升级改走 GitHub 内嵌更新（UpdateManager），mock 升级弹窗暂隐藏，代码保留备查
     LaunchedEffect(upgradeCandidate) {
         if (upgradeCandidate != null && !sessionUpgradeShown) {
             sessionUpgradeShown = true
             activeUpgrade = upgradeCandidate
         }
     }
+    */
 
     // 公告「知道了」：响应式记录已读 id（同时持久化），弹窗立即消失
     var ackedPopupId by remember { mutableStateOf(AppStore.lastPopupId) }
@@ -392,6 +394,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
     }
     }
 
+    /* v0.8.x mock 升级弹窗暂隐藏（升级改走 GitHub 内嵌更新）；mock 通道代码保留备查
     // 远程升级弹窗：稍后/点外部只关闭，下次冷启动重新提醒（真正升级后版本名追上即不再弹）
     activeUpgrade?.let { u ->
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -435,6 +438,37 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     TextButton(onClick = { close() }) { Text("稍后") }
                 }
             }
+        )
+    }
+
+    */
+
+    // v0.8.x 应用内更新：启动静默检查 GitHub Releases，发现新版弹出内嵌更新面板（设置页同款）
+    val updateState by com.wenzhan.toolbox.core.update.UpdateManager.state.collectAsStateWithLifecycle()
+    var autoUpdateDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { com.wenzhan.toolbox.core.update.UpdateManager.check() }
+    val ctxForUpdate = androidx.compose.ui.platform.LocalContext.current
+
+    if (!autoUpdateDismissed && updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.Available) {
+        AlertDialog(
+            onDismissRequest = { autoUpdateDismissed = true },
+            title = {
+                Text(
+                    "发现新版本 v" + (updateState as com.wenzhan.toolbox.core.update.UpdateManager.State.Available).versionName,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                UpdateStateContent(
+                    state = updateState,
+                    onCheck = { com.wenzhan.toolbox.core.update.UpdateManager.check() },
+                    onDownload = { com.wenzhan.toolbox.core.update.UpdateManager.download(ctxForUpdate) },
+                    onRetryDownload = { com.wenzhan.toolbox.core.update.UpdateManager.retryDownload(ctxForUpdate) },
+                    onInstall = { com.wenzhan.toolbox.core.update.UpdateManager.install(ctxForUpdate) },
+                )
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { autoUpdateDismissed = true }) { Text("稍后") } },
         )
     }
 

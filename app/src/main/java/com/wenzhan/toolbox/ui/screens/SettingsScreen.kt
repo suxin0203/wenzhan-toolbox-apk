@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.core.update.UpdateManager
 import com.wenzhan.toolbox.service.BatteryMonitorService
 import com.wenzhan.toolbox.service.CapsuleOverlayService
 import com.wenzhan.toolbox.ui.theme.Acc
@@ -57,6 +59,7 @@ import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.screens.UpdateStateContent
 
 @Composable
 fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
@@ -64,6 +67,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var message by remember { mutableStateOf("") }
 
     val monitorOn by BatteryMonitorService.running.collectAsStateWithLifecycle()
+    val updateState by com.wenzhan.toolbox.core.update.UpdateManager.state.collectAsStateWithLifecycle()
     val overlayOn by CapsuleOverlayService.running.collectAsStateWithLifecycle()
     var capsuleSize by remember { mutableStateOf(AppStore.capsuleSize) }
     var overlayPermissionHint by remember { mutableStateOf(false) }
@@ -194,6 +198,32 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
         if (message.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(message, color = Acc, fontSize = 13.sp)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        // ===== 检查更新（v0.8.x GitHub Releases 内嵌更新）=====
+        SectionLabel("检查更新")
+        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("检查版本更新", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("当前 v" + com.wenzhan.toolbox.BuildConfig.VERSION_NAME + " · GitHub Releases", fontSize = 11.5.sp, color = Mut)
+                    }
+                    val busy = updateState is UpdateManager.State.Checking || updateState is UpdateManager.State.Downloading
+                    TextButton(onClick = { UpdateManager.check() }, enabled = !busy) { Text("检查", fontSize = 13.sp, color = Acc) }
+                }
+                if (updateState !is UpdateManager.State.Idle) {
+                    Spacer(Modifier.height(8.dp))
+                    UpdateStateContent(
+                        state = updateState,
+                        onCheck = { UpdateManager.check() },
+                        onDownload = { UpdateManager.download(context) },
+                        onRetryDownload = { UpdateManager.retryDownload(context) },
+                        onInstall = { UpdateManager.install(context) },
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

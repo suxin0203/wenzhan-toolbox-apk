@@ -382,30 +382,44 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
     var whistleMsg by remember { mutableStateOf("") }
     var specEntries by remember { mutableStateOf(emptyList<BatteryRepository.SpecEntry>()) }
     var showSpecDialog by remember { mutableStateOf(false) }
+    var specOk by remember { mutableStateOf(true) }   // 规格拉取失败=false(档位/上限为缺省,提示用户)
+    var showMos by remember { mutableStateOf(true) }  // 该电池是否支持 MOS 开关(getBatterySpec.showMosSwitch)
+    var chargeBusy by remember { mutableStateOf(false) } // 限流设置防重
+    var mosMsgOk by remember { mutableStateOf(true) }    // MOS 消息染色(成功 Acc/失败 Warn)
 
     // 快照刷新同步 MOS 状态（处理中不动，避免轮询期间被覆盖）
     LaunchedEffect(mosFromSnapshot) {
         if (!mosBusy && mosFromSnapshot != null) mosOn = mosFromSnapshot == 1
     }
-    // 进入页面：恢复进行中的 MOS 任务 + 读取限流当前值 + 拉规格（出厂图/档位/上限）
+    // 进入页面：三路并行恢复（审查 P2-10:MOS 恢复轮询最长 60s,不得阻塞限流读数与规格拉取）
     LaunchedEffect(Unit) {
-        runCatching {
-            val taskType = BatteryRepository.mosOngoingTaskType()
-            if (taskType != null) {
-                val targetOpen = taskType == 4
-                mosBusy = true
-                mosOn = targetOpen
-                mosMsg = "任务处理中…"
-                val r = BatteryRepository.mosWaitOngoing(targetOpen)
-                mosBusy = false
-                mosMsg = r.message
-                if (r.ok) mosOn = targetOpen
+        launch {
+            runCatching {
+                val taskType = BatteryRepository.mosOngoingTaskType()
+                if (taskType != null) {
+                    val targetOpen = taskType == 4
+                    mosBusy = true
+                    mosOn = targetOpen
+                    mosMsgOk = true
+                    mosMsg = "任务处理中…"
+                    val r = BatteryRepository.mosWaitOngoing(targetOpen)
+                    mosBusy = false
+                    mosMsg = r.message
+                    mosMsgOk = r.ok
+                    if (r.ok) mosOn = targetOpen
+                }
             }
-            chargeCur = BatteryRepository.chargeCurrent().first
-            val specs = BatteryRepository.batterySpecs()
-            gears = specs.gearLevels
-            maxCurrent = specs.maxCurrent
-            specEntries = specs.entries
+        }
+        launch { runCatching { chargeCur = BatteryRepository.chargeCurrent().first } }
+        launch {
+            runCatching {
+                val specs = BatteryRepository.batterySpecs()
+                specOk = specs.ok
+                gears = specs.gearLevels
+                maxCurrent = specs.maxCurrent
+                showMos = specs.showMos
+                specEntries = specs.entries
+            }
         }
     }
     LaunchedEffect(whistleCd) {
@@ -417,7 +431,8 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
 
     OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            // --- MOS 放电开关 ---
+            // --- MOS 放电开关（审查 P0-1:showMosSwitch=false 的电池不渲染,与小程序一致） ---
+            if (showMos) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("MOS 放电", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
@@ -439,7 +454,8 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
             }
             if (mosMsg.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text(mosMsg, fontSize = 12.sp, color = if (mosMsg.startsWith("MOS")) Acc else Warn)
+                Text(mosMsg, fontSize = 12.sp, color = if (mosMsgOk) Acc else Warn)
+            }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -452,6 +468,10 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                 Spacer(Modifier.width(8.dp))
                 Text("当前 ${chargeCur?.let { "${it}A" } ?: "未知"}", fontSize = 12.sp, color = Mut)
             }
+            if (!specOk) {
+                Spacer(Modifier.height(4.dp))
+                Text("规格获取失败，按默认档位处理", fontSize = 11.5.sp, color = Warn)
+            }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 gears.forEach { g ->
@@ -462,10 +482,12 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (capSelected) Acc.copy(alpha = 0.15f) else Color.Transparent)
                             .border(1.dp, if (capSelected) Acc else Line, RoundedCornerShape(10.dp))
-                            .clickable(enabled = loggedInCheck() && !mosBusy) {
+                            .clickable(enabled = loggedInCheck() && !chargeBusy) {
                                 customText = g.toString()
                                 scope.launch {
+                                    chargeBusy = true
                                     val r = BatteryRepository.chargeCurrentSet(g, maxCurrent)
+                                    chargeBusy = false
                                     chargeMsg = r.message
                                     if (r.ok) chargeCur = g
                                 }
@@ -496,12 +518,14 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                     onClick = {
                         val v = customText.toIntOrNull() ?: return@OutlinedButton
                         scope.launch {
+                            chargeBusy = true
                             val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
+                            chargeBusy = false
                             chargeMsg = r.message
                             if (r.ok) chargeCur = v
                         }
                     },
-                    enabled = loggedInCheck() && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
+                    enabled = loggedInCheck() && !chargeBusy && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
                 ) { Text("设置", fontSize = 13.sp) }
             }
             if (chargeMsg.isNotEmpty()) {
@@ -575,11 +599,13 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                     showMosConfirm = null
                     scope.launch {
                         mosBusy = true
+                        mosMsgOk = true
                         mosMsg = "任务处理中…"
                         mosOn = target
                         val r = BatteryRepository.mosSet(target)
                         mosBusy = false
                         mosMsg = r.message
+                        mosMsgOk = r.ok || r.message.contains("任务已提交")
                         if (!r.ok) BatteryRepository.refresh() // 失败时刷新回真实状态
                     }
                 }) { Text("确认${if (target) "开启" else "关闭"}", color = Bad) }

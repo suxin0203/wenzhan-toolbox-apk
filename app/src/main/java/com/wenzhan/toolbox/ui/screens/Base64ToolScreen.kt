@@ -23,9 +23,11 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wenzhan.toolbox.ui.theme.Acc
+import kotlinx.coroutines.delay
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
@@ -62,8 +65,25 @@ fun Base64ToolScreen(onBack: () -> Unit) {
     }
 
     fun decode() {
+        val cleaned = input.trim().replace("\n", "").replace("\r", "")
+        // 黑盒实测:安卓解码器会跳过非法字符(@@@ 静默成功),先做字母表预校验
+        val alphabetOk = cleaned.isNotEmpty() && cleaned.all {
+            it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' || it == '=' || it == '-' || it == '_'
+        }
+        if (!alphabetOk) {
+            output = ""
+            mode = "解码"
+            msg = "解码失败：输入包含非 Base64 字符"
+            return
+        }
+        // 审查 P1-2:标准失败后再试 URL-Safe 变体(JWT/部分 API 常见),与说明文案一致
         val r = runCatching {
-            String(Base64.decode(input.trim(), Base64.DEFAULT), Charsets.UTF_8)
+            String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
+        }.recoverCatching {
+            String(
+                Base64.decode(cleaned, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
+                Charsets.UTF_8,
+            )
         }
         output = r.getOrDefault("")
         mode = "解码"
@@ -119,9 +139,18 @@ fun Base64ToolScreen(onBack: () -> Unit) {
             Text(if (mode.isEmpty()) "结果" else "结果（$mode）", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
             Spacer(Modifier.weight(1f))
             if (output.isNotEmpty()) {
-                OutlinedButton(onClick = { copyOut() }, enabled = output.isNotEmpty()) {
-                    Text("复制", fontSize = 13.sp, color = Acc)
+                // 黑盒实测:复制无反馈,改为 2s 已复制态
+                var copied by remember { mutableStateOf(false) }
+                LaunchedEffect(copied) {
+                    if (copied) {
+                        kotlinx.coroutines.delay(2000)
+                        copied = false
+                    }
                 }
+                TextButton(onClick = {
+                    copyOut()
+                    copied = true
+                }) { Text(if (copied) "✓ 已复制" else "复制", fontSize = 13.sp, color = Acc) }
             }
         }
         Spacer(Modifier.height(6.dp))

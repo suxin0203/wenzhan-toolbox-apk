@@ -54,7 +54,7 @@ import java.util.Locale
 @Composable
 fun TimestampToolScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA) }
+    val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).apply { isLenient = false } }
 
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var tsInput by remember { mutableStateOf("") }
@@ -72,10 +72,11 @@ fun TimestampToolScreen(onBack: () -> Unit) {
         }
     }
 
-    fun copy(text: String, what: String) {
+    fun copy(text: String, what: String, toDateMsg: Boolean = false) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("ts", text))
-        tsMsg = "$what 已复制"
+        // 审查 P2-8:复制反馈写进所属分区,不再串区
+        if (toDateMsg) dateMsg = "$what 已复制" else tsMsg = "$what 已复制"
     }
 
     Column(
@@ -186,7 +187,9 @@ fun TimestampToolScreen(onBack: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             OutlinedButton(
                 onClick = {
-                    val r = runCatching {
+                    // 审查 P2-7:lenient 关闭后仍先做完整格式预校验(防 2026-02-30 滚动等静默错误)
+                    val ok = Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$").matches(dateInput.trim())
+                    val r = if (!ok) null else runCatching {
                         val d = fmt.parse(dateInput.trim())
                         d?.time
                     }.getOrNull()

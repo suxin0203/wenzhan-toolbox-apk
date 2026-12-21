@@ -75,8 +75,10 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> U
         ToolRow(Icons.Filled.Bolt, "小牛调压", "蓝牙连车机 · 48 / 60 / 72V 切换", accent = true, onClick = onOpenNiu)
         Spacer(Modifier.height(10.dp))
         ToolRow(Icons.Outlined.QrCode2, "二维码工具", "文本生成 · 扫码识别 · 图片解析", onClick = onOpenQr)
+        Spacer(Modifier.height(10.dp))
         // v0.8.0 新增:Base64 编解码 + 时间戳转换
         ToolRow(Icons.Outlined.Code, "Base64 工具", "文本编码 · 解码 · 一键复制", onClick = onOpenBase64)
+        Spacer(Modifier.height(10.dp))
         ToolRow(Icons.Outlined.Schedule, "时间戳工具", "时间戳 ↔ 日期互转 · 实时当前值", onClick = onOpenTimestamp)
         Spacer(Modifier.height(10.dp))
         ToolRow(Icons.Outlined.Apps, "更多工具", "门锁临时密码 · 内测中 · 更多功能入口", onClick = onOpenMore)

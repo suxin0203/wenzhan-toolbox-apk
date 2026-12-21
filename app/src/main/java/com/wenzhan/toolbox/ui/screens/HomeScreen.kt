@@ -506,8 +506,9 @@ private fun HomeTopBar(mode: String, onSwitchMode: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 编号未设置时不显示（新装 APP 不预置任何真实编号）
             if (mode == "smart" && AppStore.batterySn.isNotBlank()) {
+                // 黑盒实测建议:顶栏改掩码显示,防旁观泄露完整编号
                 Text(
-                    AppStore.batterySn,
+                    AppStore.batterySn.take(3) + "****" + AppStore.batterySn.takeLast(3),
                     color = Mut,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,

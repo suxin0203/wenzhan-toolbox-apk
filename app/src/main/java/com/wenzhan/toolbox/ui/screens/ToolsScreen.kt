@@ -40,6 +40,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.QrCode2
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Acc
@@ -66,13 +68,16 @@ private fun Modifier.pressClick(scaleDown: Float = 0.96f, onClick: () -> Unit): 
  * 小牛调压 / 二维码工具 / 更多工具各占一行，统一样式（图标+标题+描述+右箭头）。
  */
 @Composable
-fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit) {
+fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenNiu: () -> Unit, onOpenBase64: () -> Unit, onOpenTimestamp: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
         Text("工具", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Spacer(Modifier.height(14.dp))
         ToolRow(Icons.Filled.Bolt, "小牛调压", "蓝牙连车机 · 48 / 60 / 72V 切换", accent = true, onClick = onOpenNiu)
         Spacer(Modifier.height(10.dp))
         ToolRow(Icons.Outlined.QrCode2, "二维码工具", "文本生成 · 扫码识别 · 图片解析", onClick = onOpenQr)
+        // v0.8.0 新增:Base64 编解码 + 时间戳转换
+        ToolRow(Icons.Outlined.Code, "Base64 工具", "文本编码 · 解码 · 一键复制", onClick = onOpenBase64)
+        ToolRow(Icons.Outlined.Schedule, "时间戳工具", "时间戳 ↔ 日期互转 · 实时当前值", onClick = onOpenTimestamp)
         Spacer(Modifier.height(10.dp))
         ToolRow(Icons.Outlined.Apps, "更多工具", "门锁临时密码 · 内测中 · 更多功能入口", onClick = onOpenMore)
     }

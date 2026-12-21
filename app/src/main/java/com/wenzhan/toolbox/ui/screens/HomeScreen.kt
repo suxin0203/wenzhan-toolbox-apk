@@ -262,7 +262,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 shape = RoundedCornerShape(16.dp)
             ) {
                 // v0.8.0 电池卡收窄内边距:给圆环腾宽度(屏宽-页边距32-卡内边距16)
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 14.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         FreshnessChip(snap)
                         Text("72V · 20 串", color = Mut, fontSize = 13.5.sp)
@@ -322,8 +322,10 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text("$pct", fontSize = (d * 0.50f).sp, fontWeight = FontWeight.Bold, color = numColor, lineHeight = (d * 0.50f).sp)
-                                    Text("%", fontSize = (d * 0.13f).sp, fontWeight = FontWeight.Bold, color = numColor.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = (d * 0.11f).dp, start = 3.dp))
+                                    // 三位数(100)自动缩档防溢出圆环
+                                    val numScale = if (pct >= 100) 0.42f else 0.55f
+                                    Text("$pct", fontSize = (d * numScale).sp, fontWeight = FontWeight.Bold, color = numColor, lineHeight = (d * numScale).sp)
+                                    Text("%", fontSize = (d * 0.14f).sp, fontWeight = FontWeight.Bold, color = numColor.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = (d * 0.12f).dp, start = 3.dp))
                                 }
                             }
                         }
@@ -362,19 +364,20 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
 
             // 第三级合并为一行轻文本，不再用卡片
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("电流 ", fontSize = 13.sp, color = Mut)
+            // v0.8.0 修复:数值与单位基线对齐、同字号(原数字 11.5 比标签 13 还小,居中对齐显飘)
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                Text("电流 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
                 if (snap == null) {
-                    Text("--A · SOH --% · 循环 -- 次 · 容量 --Ah", fontSize = 13.sp, color = Mut)
+                    Text("--A · SOH --% · 循环 -- 次 · 容量 --Ah", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
                 } else {
-                    AnimatedNumText(BatteryFormat.currentANum(snap.current).let { if (it.isNaN()) 0.0 else it }, 1, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("A · SOH ", fontSize = 13.sp, color = Mut)
-                    AnimatedNumText((snap.soh.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("% · 循环 ", fontSize = 13.sp, color = Mut)
-                    AnimatedNumText((snap.cycle.toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text(" 次 · 容量 ", fontSize = 13.sp, color = Mut)
-                    AnimatedNumText((BatteryFormat.capacityAh(snap.capacity).toDoubleOrNull() ?: 0.0), 0, 11.5.sp, FontWeight.SemiBold, Txt)
-                    Text("Ah", fontSize = 13.sp, color = Mut)
+                    AnimatedNumText(BatteryFormat.currentANum(snap.current).let { if (it.isNaN()) 0.0 else it }, 1, 13.sp, FontWeight.SemiBold, Txt, modifier = Modifier.alignByBaseline())
+                    Text("A · SOH ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                    AnimatedNumText((snap.soh.toDoubleOrNull() ?: 0.0), 0, 13.sp, FontWeight.SemiBold, Txt, modifier = Modifier.alignByBaseline())
+                    Text("% · 循环 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                    AnimatedNumText((snap.cycle.toDoubleOrNull() ?: 0.0), 0, 13.sp, FontWeight.SemiBold, Txt, modifier = Modifier.alignByBaseline())
+                    Text(" 次 · 容量 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                    AnimatedNumText((BatteryFormat.capacityAh(snap.capacity).toDoubleOrNull() ?: 0.0), 0, 13.sp, FontWeight.SemiBold, Txt, modifier = Modifier.alignByBaseline())
+                    Text("Ah", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
                 }
             }
 
@@ -602,13 +605,14 @@ private fun StatusLine(snap: BatteryRepository.Snapshot) {
 private fun KeyCard(modifier: Modifier, value: Double?, decimals: Int, unit: String, label: String, stateColor: Color?) {
     OutlinedCard(modifier, colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            // v0.8.0 修复:数字与单位基线对齐(原 Bottom+手工偏移,不同字号看着飘)
+            Row {
                 if (value == null) {
-                    Text("--", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dim)
+                    Text("--", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dim, modifier = Modifier.alignByBaseline())
                 } else {
-                    AnimatedNumText(value, decimals, 20.sp, FontWeight.Bold, stateColor ?: Txt)
+                    AnimatedNumText(value, decimals, 20.sp, FontWeight.Bold, stateColor ?: Txt, modifier = Modifier.alignByBaseline())
                 }
-                Text(unit, fontSize = 12.5.sp, color = Mut, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
+                Text(unit, fontSize = 12.5.sp, color = Mut, modifier = Modifier.padding(start = 3.dp).alignByBaseline())
             }
             Text(label, fontSize = 12.sp, color = Mut)
         }
@@ -623,6 +627,7 @@ private fun AnimatedNumText(
     fontSize: androidx.compose.ui.unit.TextUnit,
     fontWeight: FontWeight,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
     val anim = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(target) {
@@ -636,6 +641,7 @@ private fun AnimatedNumText(
         fontSize = fontSize,
         fontWeight = fontWeight,
         color = color,
+        modifier = modifier,
     )
 }
 

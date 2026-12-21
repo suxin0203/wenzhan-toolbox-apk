@@ -132,43 +132,18 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
-        // v0.7.2 登录账户独立全宽行卡(修复:塞概要卡左列时"复制 Token"被挤压换行)
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (tokenValid) {
-                            val m = AppStore.loginMobile
-                            if (m.length == 11) "已登录 · ${m.take(3)}****${m.takeLast(4)}"
-                            else "已登录 · ${AppStore.token.take(8)}…"
-                        } else "未登录 · 点击登录",
-                        color = if (tokenValid) Acc else Warn,
-                        fontSize = 12.5.sp,
-                        modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
-                    )
-                }
-                val clipCtx = androidx.compose.ui.platform.LocalContext.current
-                if (tokenValid) {
-                    var copiedToken by remember { mutableStateOf(false) }
-                    LaunchedEffect(copiedToken) {
-                        if (copiedToken) { kotlinx.coroutines.delay(2000); copiedToken = false }
-                    }
-                    Text(
-                        if (copiedToken) "✓ 已复制" else "复制 Token",
-                        color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
-                            copiedToken = true
-                        },
-                    )
-                }
-            }
+        Text("全部参数", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ParamCell(Modifier.weight(1f), BatteryFormat.currentA(snap.current), "电流", "A")
+            ParamCell(Modifier.weight(1f), BatteryFormat.voltageV(snap.voltage), "电压", "V")
+            ParamCell(Modifier.weight(1f), BatteryFormat.capacityAh(snap.capacity), "剩余容量", "Ah")
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ParamCell(Modifier.weight(1f), snap.cycle, "累计循环", "次")
+            ParamCell(Modifier.weight(1f), snap.soh, "健康度", "%")
+            ParamCell(Modifier.weight(1f), BatteryFormat.tempC(snap.temp), "电芯温度", "°C")
         }
 
         Spacer(Modifier.height(14.dp))
@@ -199,21 +174,6 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
                     }
                 }
             }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text("全部参数", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ParamCell(Modifier.weight(1f), BatteryFormat.currentA(snap.current), "电流", "A")
-            ParamCell(Modifier.weight(1f), BatteryFormat.voltageV(snap.voltage), "电压", "V")
-            ParamCell(Modifier.weight(1f), BatteryFormat.capacityAh(snap.capacity), "剩余容量", "Ah")
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ParamCell(Modifier.weight(1f), snap.cycle, "累计循环", "次")
-            ParamCell(Modifier.weight(1f), snap.soh, "健康度", "%")
-            ParamCell(Modifier.weight(1f), BatteryFormat.tempC(snap.temp), "电芯温度", "°C")
         }
 
         snap.lng?.let { lng ->
@@ -259,10 +219,46 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("电池设置", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+        Text("账户与设置", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
+                // 登录账户(原独立卡合并入本卡,信息架构归组)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (tokenValid) {
+                                val m = AppStore.loginMobile
+                                if (m.length == 11) "已登录 · " + m.take(3) + "****" + m.takeLast(4)
+                                else "已登录 · " + AppStore.token.take(8) + "…"
+                            } else "未登录 · 点击登录",
+                            color = if (tokenValid) Acc else Warn,
+                            fontSize = 12.5.sp,
+                            modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
+                        )
+                    }
+                    val clipCtx = androidx.compose.ui.platform.LocalContext.current
+                    if (tokenValid) {
+                        var copiedToken by remember { mutableStateOf(false) }
+                        LaunchedEffect(copiedToken) {
+                            if (copiedToken) { kotlinx.coroutines.delay(2000); copiedToken = false }
+                        }
+                        Text(
+                            if (copiedToken) "✓ 已复制" else "复制 Token",
+                            color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable {
+                                val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
+                                copiedToken = true
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = Line)
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = sn,
                     onValueChange = { sn = it.uppercase().filter { ch -> ch in 'A'..'Z' || ch.isDigit() }.take(14) },
@@ -299,6 +295,8 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         // ===== v0.8.0 电池控制（云端通道，与小程序一致）：MOS 放电 / 充电限流 / 鸣笛寻电池 =====
         if (tokenSet) {
             Spacer(Modifier.height(16.dp))
+            Text("电池控制", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
             BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
         }
 
@@ -595,7 +593,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
 private fun loggedInCheck(): Boolean =
     AppStore.token.isNotEmpty() && AppStore.batterySn.isNotEmpty()
 
-/** 出厂参数面板：规格整图浏览（亮/暗自动选图 + 多型号切换），小程序电池信息页同源实现 */
+/** 出厂参数面板：规格整图浏览（亮/暗自动选图 + 多型号切换），小程序电池信息页同源实现。v0.8.0 重绘：全宽圆角卡片，去系统弹窗厚边框。 */
 @Composable
 private fun SpecImageDialog(entries: List<BatteryRepository.SpecEntry>, onDismiss: () -> Unit) {
     val dark = isDarkTheme()
@@ -615,60 +613,89 @@ private fun SpecImageDialog(entries: List<BatteryRepository.SpecEntry>, onDismis
         if (bitmap == null) err = "规格图加载失败，请稍后重试"
     }
 
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        OutlinedCard(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 20.dp)
+                .clip(RoundedCornerShape(20.dp)),
+            colors = CardDefaults.outlinedCardColors(containerColor = CardBg),
+            shape = RoundedCornerShape(20.dp),
+        ) {
             Column {
-                Text("电池出厂信息", fontWeight = FontWeight.Bold)
+                // 顶栏:标题 + 关闭
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("电池出厂信息", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("电芯类型 / 串数 / 标称容量 / 保护值", fontSize = 11.5.sp, color = Mut)
+                    }
+                    Text(
+                        "关闭",
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc,
+                        modifier = Modifier.clickable(onClick = onDismiss).padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+                // 型号切换(多型号才显示)
                 if (entries.size > 1) {
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         entries.forEachIndexed { i, e ->
+                            val sel = i == idx
                             Text(
                                 e.model.ifBlank { "型号${i + 1}" },
                                 fontSize = 12.5.sp,
-                                color = if (i == idx) Acc else Mut,
                                 fontWeight = FontWeight.Bold,
+                                color = if (sel) Acc else Mut,
                                 modifier = Modifier
-                                    .border(1.dp, if (i == idx) Acc else Line, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .border(1.dp, if (sel) Acc else Line, RoundedCornerShape(8.dp))
+                                    .background(if (sel) Acc.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
                                     .clickable { idx = i },
                             )
                         }
                     }
                 }
-            }
-        },
-        text = {
-            Box(
-                Modifier
-                    .heightIn(max = 520.dp)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Acc)
-                        Spacer(Modifier.height(8.dp))
-                        Text("加载规格图…", fontSize = 12.5.sp, color = Mut)
+                // 规格整图(长图纵向滚动)
+                Box(
+                    Modifier
+                        .padding(12.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = 640.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Acc)
+                            Spacer(Modifier.height(8.dp))
+                            Text("加载规格图…", fontSize = 12.5.sp, color = Mut)
+                        }
+                        bitmap != null -> Column(
+                            Modifier.verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Image(
+                                bitmap = bitmap!!,
+                                contentDescription = "电池出厂规格图",
+                                modifier = Modifier.fillMaxWidth(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                            )
+                        }
+                        else -> Text(err, fontSize = 13.sp, color = Warn, modifier = Modifier.padding(vertical = 30.dp))
                     }
-                    bitmap != null -> Column(
-                        Modifier.verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            bitmap = bitmap!!,
-                            contentDescription = "电池出厂规格图",
-                            modifier = Modifier.fillMaxWidth(),
-                            contentScale = ContentScale.FillWidth,
-                        )
-                    }
-                    else -> Text(err, fontSize = 13.sp, color = Warn)
                 }
+                Spacer(Modifier.height(4.dp))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭", color = Acc) } },
-    )
+        }
+    }
 }
 
 private fun freshnessLabel(reportTime: Long): String {

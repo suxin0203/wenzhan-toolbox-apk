@@ -166,7 +166,13 @@ class BatteryProtocolClient(private val tokenProvider: () -> String) {
                 cells = cells,
                 diffMv = if (cells.size >= 2) cells.max() - cells.min() else 0,
                 typeName = d.optString("batteryTypeName", ""),
-                mosSwitch = d.optInt("mosSwitchStatus", -1).takeIf { it == 0 || it == 1 },
+                // v0.8.0 语义修正（源码实证 home/index.js 945-951）：mosSwitchStatus 0 或 1 都=开（归并），
+                // ≥2 才=关（放电限制中）；字段缺失/null 时保持原值不更新（UI 侧守卫），严禁按 1==开 直读。
+                mosSwitch = when (d.optInt("mosSwitchStatus", -1)) {
+                    0, 1 -> 1          // 0/1 归并为开
+                    in 2..Int.MAX_VALUE -> 0 // ≥2 = 关(放电限制中)
+                    else -> null       // 字段缺失:保持原值
+                },
             )
         } catch (_: Throwable) {
             null

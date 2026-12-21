@@ -45,7 +45,9 @@ import com.wenzhan.toolbox.ui.screens.HomeScreen
 import com.wenzhan.toolbox.ui.screens.LockScreen
 import com.wenzhan.toolbox.ui.screens.LogsScreen
 import com.wenzhan.toolbox.ui.screens.NiuVoltScreen
+import com.wenzhan.toolbox.ui.screens.Base64ToolScreen
 import com.wenzhan.toolbox.ui.screens.QrToolScreen
+import com.wenzhan.toolbox.ui.screens.TimestampToolScreen
 import com.wenzhan.toolbox.ui.screens.SettingsScreen
 import com.wenzhan.toolbox.ui.screens.ToolsScreen
 
@@ -100,11 +102,13 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             },
         ) {
             composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }) }
-            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }) }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
+            composable("base64") { Base64ToolScreen(onBack = { nav.popBackStack() }) }
+            composable("timestamp") { TimestampToolScreen(onBack = { nav.popBackStack() }) }
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
             composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }

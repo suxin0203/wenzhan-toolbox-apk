@@ -449,12 +449,25 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
     LaunchedEffect(Unit) { com.wenzhan.toolbox.core.update.UpdateManager.check() }
     val ctxForUpdate = androidx.compose.ui.platform.LocalContext.current
 
-    if (!autoUpdateDismissed && updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.Available) {
+    // v0.8.x 强制更新规则:第二位数更大(minor)必须更新——不可关闭,直至完成安装;patch 更新可稍后
+    val activeUpdate = updateState.let { it as? com.wenzhan.toolbox.core.update.UpdateManager.State.Available }
+    val updateInFlight = updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.Downloading ||
+        updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.DownloadFailed ||
+        updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.InstallReady
+    val updateForced = activeUpdate?.forceUpdate == true
+    val showUpdateDialog = activeUpdate != null && (updateForced || !autoUpdateDismissed || updateInFlight)
+    if (showUpdateDialog) {
+        val av = activeUpdate
         AlertDialog(
-            onDismissRequest = { autoUpdateDismissed = true },
+            onDismissRequest = { if (!updateForced) autoUpdateDismissed = true },
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = !updateForced,
+                dismissOnClickOutside = !updateForced,
+            ),
             title = {
                 Text(
-                    "发现新版本 v" + (updateState as com.wenzhan.toolbox.core.update.UpdateManager.State.Available).versionName,
+                    (if (updateForced) "必须更新 " else "发现新版本 ") +
+                        (av?.let { "v" + it.versionName } ?: "更新进行中"),
                     fontWeight = FontWeight.Bold,
                 )
             },
@@ -468,7 +481,11 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 )
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { autoUpdateDismissed = true }) { Text("稍后") } },
+            dismissButton = {
+                if (!updateForced) {
+                    TextButton(onClick = { autoUpdateDismissed = true }) { Text("稍后") }
+                }
+            },
         )
     }
 

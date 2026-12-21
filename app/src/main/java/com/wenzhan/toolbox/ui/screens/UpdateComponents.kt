@@ -65,6 +65,10 @@ fun UpdateStateContent(
                 "发现新版本 v${s.versionName} · ${s.sizeText}",
                 fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc,
             )
+            if (s.forceUpdate) {
+                Spacer(Modifier.height(4.dp))
+                Text("该版本必须更新，请下载后完成安装", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Warn)
+            }
             if (s.body.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 // Release 正文原样展示（GitHub Markdown 纯文本降级）

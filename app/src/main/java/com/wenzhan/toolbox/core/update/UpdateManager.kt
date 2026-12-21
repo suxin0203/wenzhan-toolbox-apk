@@ -38,6 +38,7 @@ object UpdateManager {
             val body: String,
             val assetUrl: String,
             val sizeText: String,
+            val forceUpdate: Boolean, // 第二位数(minor)更大 → 必须更新；仅 patch 更新不强制
         ) : State()
 
         data class Downloading(
@@ -89,6 +90,7 @@ object UpdateManager {
                         body = rel.body,
                         assetUrl = rel.assetUrl,
                         sizeText = fmtSize(rel.size),
+                        forceUpdate = isForceUpdate(rel.tag, BuildConfig.VERSION_NAME),
                     )
                 else -> _state.value = State.UpToDate
             }
@@ -125,6 +127,17 @@ object UpdateManager {
             }
             return LatestRelease(obj.optString("tag_name"), obj.optString("body"), url, size)
         }
+    }
+
+    /** 强制更新规则（用户定稿）：第二位数（minor）比本地大 → 必须；仅第三位（patch）更新不强制 */
+    fun isForceUpdate(remoteTag: String, localVersion: String): Boolean {
+        fun seg(v: String) = v.removePrefix("v").removePrefix("V")
+            .split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val a = seg(remoteTag)
+        val b = seg(localVersion)
+        val aMajor = a.getOrElse(0) { 0 }; val aMinor = a.getOrElse(1) { 0 }
+        val bMajor = b.getOrElse(0) { 0 }; val bMinor = b.getOrElse(1) { 0 }
+        return aMajor > bMajor || (aMajor == bMajor && aMinor > bMinor)
     }
 
     /** tag 版本号分段比较：v0.9.0 > 0.8.0（主流方案） */

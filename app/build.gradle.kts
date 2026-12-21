@@ -22,7 +22,7 @@ android {
         // 远程升级判定：mock 接口 update.versionCode 填「最新包的打包日期」，大于设备上的就弹升级。
         val d = LocalDate.now()
         versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
-        versionName = "0.7.1"
+        versionName = "0.8.0"
         // 接口签名密钥（开源脱敏）：真实值放 local.properties(wz.memberSecret/wz.memberAppKey)
         // 或同名环境变量，不随源码分发；未配置时为空串，联网查询功能提示不可用。
         val lp = Properties().apply {

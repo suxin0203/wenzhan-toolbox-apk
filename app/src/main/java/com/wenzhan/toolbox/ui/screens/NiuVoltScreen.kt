@@ -533,7 +533,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
-                Text("② 选择方案并发送", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Text("② 选择方案", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(10.dp))
 
                 // v0.7.2 文案精简(用户反馈):方案名+协议一句话,删除"互不通用/哪个有效用哪个"等说明
@@ -549,7 +549,42 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     selected = !scheme485,
                 ) { scheme485 = false }
 
+                // v0.8.0 顺序修正:容量是方案一特有项,跟随方案显示(选方案二自动隐藏),置于电压之前
+                if (family == NiuProtocolFamily.RS485) {
+                    Spacer(Modifier.height(14.dp))
+                    Text("选择电池容量", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Spacer(Modifier.height(4.dp))
+                    Text("与实际电池容量一致(仅供铅酸电池参考)", fontSize = 11.5.sp, color = Dim)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val ink2 = if (isDarkTheme()) Color(0xFF0C1210) else Color.White
+                        CurrentCode.entries.forEach { cc ->
+                            val capSelected = cc == currentCode
+                            val capBg by animateColorAsState(if (capSelected) Acc else CardBg2, tween(200), label = "capBg")
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(capBg)
+                                    .border(1.dp, if (capSelected) Color.Transparent else Line, RoundedCornerShape(12.dp))
+                                    .clickable { currentCode = cc }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "${cc.ah}Ah",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (capSelected) ink2 else Mut,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(14.dp))
+                Text("③ 选择电压", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val ink = if (isDarkTheme()) Color(0xFF0C1210) else Color.White
                     VoltageLevel.entries.forEach { lv ->
@@ -562,25 +597,9 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 .height(84.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(bg)
-                                .border(1.dp, if (selected) Color.Transparent else Line, RoundedCornerShape(20.dp))
-                                .clickable(enabled = connState == BleConnState.SERVICE_DISCOVERED && !connTestRunning && !awaitingCar) {
-                                    val proto = if (family == NiuProtocolFamily.RS485) {
-                                        "485 · ${lv.volts}V / ${currentCode.ah}Ah"
-                                    } else family.label
-                                    pending = PendingSend(
-                                        title = "切换额定电压为 ${lv.volts}V?",
-                                        protocol = proto,
-                                        warning = VOLTAGE_MISMATCH_WARNING,
-                                        frame = {
-                                            if (family == NiuProtocolFamily.RS485) {
-                                                NiuFrames.buildConfig485(lv, currentCode)
-                                            } else {
-                                                NiuFrames.buildSetVoltage(family, lv)
-                                            }
-                                        },
-                                        voltage = lv,
-                                    )
-                                },
+                                .border(1.dp, if (selected) Color.Transparent else Acc.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                                // v0.8.0 电压卡只负责选择(未连接也可先选),发送统一走底部确定按钮
+                                .clickable(enabled = !connTestRunning && !awaitingCar) { selectedVoltage = lv },
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -588,7 +607,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                     "${lv.volts}V",
                                     fontSize = if (selected) 26.sp else 21.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (selected) ink else Mut,
+                                    color = if (selected) ink else Txt,
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
@@ -621,39 +640,45 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                     Text("车机仪表约 5~10 秒才会更新,期间请勿重复发送", fontSize = 11.5.sp, color = Dim)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "当前方案协议:${family.label}" + if (family == NiuProtocolFamily.RS485) " · 含电流码" else "",
-                    fontSize = 12.5.sp, color = Dim,
-                )
+                Spacer(Modifier.height(16.dp))
 
-                // 485 协议:电池电流规格(帧内倒数第2字节=电流码)
-                if (family == NiuProtocolFamily.RS485) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("电池容量设置(仅供铅酸电池参考)", fontSize = 13.sp, color = Mut)
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CurrentCode.entries.forEach { cc ->
-                            val selected = cc == currentCode
-                            Text(
-                                "${cc.ah}Ah",
-                                fontSize = 13.sp,
-                                color = if (selected) Acc else Mut,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .border(
-                                        1.dp,
-                                        if (selected) Acc else Line,
-                                        RoundedCornerShape(8.dp),
-                                    )
-                                    .padding(vertical = 8.dp)
-                                    .clickable { currentCode = cc },
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
+                // ④ 确定调压:连接车机且已选电压才点亮(v0.8.0 终步统一发送,置灰时按钮文案直接告诉用户缺什么)
+                val connected = connState == BleConnState.SERVICE_DISCOVERED
+                Button(
+                    onClick = {
+                        val lv = selectedVoltage ?: return@Button
+                        pending = PendingSend(
+                            title = "切换额定电压为 ${lv.volts}V?",
+                            protocol = if (family == NiuProtocolFamily.RS485) "485 · ${lv.volts}V / ${currentCode.ah}Ah" else family.label,
+                            warning = VOLTAGE_MISMATCH_WARNING,
+                            frame = {
+                                if (family == NiuProtocolFamily.RS485) {
+                                    NiuFrames.buildConfig485(lv, currentCode)
+                                } else {
+                                    NiuFrames.buildSetVoltage(family, lv)
+                                }
+                            },
+                            voltage = lv,
+                        )
+                    },
+                    enabled = connected && selectedVoltage != null && !connTestRunning && !awaitingCar,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Acc,
+                        contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White,
+                        disabledContainerColor = CardBg2,
+                        disabledContentColor = Dim,
+                    ),
+                ) {
+                    Text(
+                        when {
+                            !connected -> "① 请先连接车辆"
+                            selectedVoltage == null -> "③ 请先选择电压"
+                            else -> "确定调压 · ${selectedVoltage?.volts}V"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }

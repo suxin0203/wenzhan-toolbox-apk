@@ -27,6 +27,43 @@ class BatteryProtocolClient(private val tokenProvider: () -> String) {
 
     fun getBatteryList(): ApiResponse = post(PATH_BATTERY_LIST, "{}")
 
+    /** 电池规格（限流档位/上限/MOS 开关可见性等） */
+    fun getBatterySpec(batterySn: String): ApiResponse =
+        post(PATH_BATTERY_SPEC, """{"batteryIds":["$batterySn"]}""")
+
+    // ---- v0.8.0 电池控制四件套（云端通道，与小程序当前版本一致；sign=每电池 customerBatterySign，可空）----
+
+    /** MOS 放电开关：taskType 3=关闭 / 4=开启，返回 data.id 供轮询 */
+    fun mosAddTask(batterySn: String, open: Boolean, sign: String?): ApiResponse =
+        post(
+            PATH_CONTROL_ADD,
+            """{"taskType":${if (open) 4 else 3},"batterySn":"$batterySn","remark":"${if (open) "开启MOS放电" else "关闭MOS放电"}"}""",
+            extraHeaders = sign?.takeIf { it.isNotBlank() }?.let { mapOf("customerBatterySign" to it) } ?: emptyMap(),
+        )
+
+    /** 进行中的控制任务（恢复开关处理中状态用） */
+    fun mosOngoingTask(batterySn: String, sign: String?): ApiResponse =
+        post(PATH_CONTROL_ONGOING, """{"batterySn":"$batterySn"}""", signHeaders(sign))
+
+    /** 控制任务详情轮询：status 5=成功，3/4=失败（failMsg），其余继续轮 */
+    fun mosTaskDetail(taskId: Long, sign: String?): ApiResponse =
+        post(PATH_CONTROL_DETAIL, """{"id":$taskId}""", signHeaders(sign))
+
+    /** 充电限流设置（安培整数） */
+    fun setChargeCurrent(batterySn: String, current: Int, sign: String?): ApiResponse =
+        post(PATH_SET_CHARGE_CURRENT, """{"batteryId":"$batterySn","current":$current}""", signHeaders(sign))
+
+    /** 读当前充电限流（data.chargeCurrent） */
+    fun getChargeCurrent(batterySn: String, sign: String?): ApiResponse =
+        post(PATH_GET_CHARGE_CURRENT, """{"batteryId":"$batterySn"}""", signHeaders(sign))
+
+    /** 鸣笛寻电池 */
+    fun whistle(batterySn: String, sign: String?): ApiResponse =
+        post(PATH_WHISTLE, """{"batteryId":"$batterySn"}""", signHeaders(sign))
+
+    private fun signHeaders(sign: String?): Map<String, String> =
+        sign?.takeIf { it.isNotBlank() }?.let { mapOf("customerBatterySign" to it) } ?: emptyMap()
+
     fun post(path: String, wireBody: String, extraHeaders: Map<String, String> = emptyMap()): ApiResponse {
         val nonce = SignUtil.randomNonce()
         val timestamp = System.currentTimeMillis().toString()
@@ -100,6 +137,7 @@ class BatteryProtocolClient(private val tokenProvider: () -> String) {
         val cells: List<Int>,
         val diffMv: Int,
         val typeName: String,
+        val mosSwitch: Int? = null, // 0=关闭 1=开启（放电开关状态，缺字段为 null）
     )
 
     /** 解析详情接口返回的 data 字段（宽松取值，缺字段给默认）。 */
@@ -128,17 +166,32 @@ class BatteryProtocolClient(private val tokenProvider: () -> String) {
                 cells = cells,
                 diffMv = if (cells.size >= 2) cells.max() - cells.min() else 0,
                 typeName = d.optString("batteryTypeName", ""),
+                mosSwitch = d.optInt("mosSwitchStatus", -1).takeIf { it == 0 || it == 1 },
             )
         } catch (_: Throwable) {
             null
         }
     }
 
+    /** 从接口响应里提取 customerBatterySign（控制类请求头用，缺字段返回 null）。 */
+    fun parseCustomerBatterySign(body: String): String? = runCatching {
+        val obj = org.json.JSONObject(body)
+        val d = obj.optJSONObject("data") ?: return@runCatching null
+        d.optString("customerBatterySign").takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     companion object {
         const val BASE_URL = "https://gateway-h5.zhizukj.com"
         const val PATH_BATTERY_LIST = "/trade-mall/biz/public/battery/getBatteryList"
+        const val PATH_BATTERY_SPEC = "/trade-mall/biz/public/battery/getBatterySpec"
         const val PATH_DETAIL = "/device-iot/zhizukjprivate/h5/battery/detail"
         const val PATH_BINDING = "/trade-mall/biz/public/battery/batteryBinding"
+        const val PATH_CONTROL_ADD = "/batteryApi/bus/public/batteryControl/addTask"
+        const val PATH_CONTROL_ONGOING = "/batteryApi/bus/public/batteryControl/getOngoingTask"
+        const val PATH_CONTROL_DETAIL = "/batteryApi/bus/public/batteryControl/detail"
+        const val PATH_SET_CHARGE_CURRENT = "/device-iot/zhizukjprivate/h5/battery/setChargeCurrent"
+        const val PATH_GET_CHARGE_CURRENT = "/device-iot/zhizukjprivate/h5/battery/getChargeCurrent"
+        const val PATH_WHISTLE = "/device-iot/zhizukjprivate/h5/battery/whistle"
 
         /** 失效码（小程序同款）：4001 / 3 */
         val EXPIRED_CODES = setOf("4001", "3")

@@ -1,7 +1,9 @@
 package com.wenzhan.toolbox.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,15 +31,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,8 +60,12 @@ import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
+import com.wenzhan.toolbox.ui.theme.Dim
+import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.theme.isDarkTheme
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -279,6 +296,12 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             }
         }
 
+        // ===== v0.8.0 电池控制（云端通道，与小程序一致）：MOS 放电 / 充电限流 / 鸣笛寻电池 =====
+        if (tokenSet) {
+            Spacer(Modifier.height(16.dp))
+            BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
+        }
+
 
         if (showSaveConfirm) {
             AlertDialog(
@@ -329,10 +352,323 @@ private fun KvRow(k: String, v: String) {
 private fun ParamCell(modifier: Modifier, value: String, label: String, unit: String = "") {
     OutlinedCard(modifier, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) { Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt); Text(unit, fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)) }
+            // v0.8.0 修复:数字与单位改基线对齐(原 Alignment.Bottom 按字形下缘对齐,不同字号看起来高低错位)
+            Row {
+                Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.alignByBaseline())
+                if (unit.isNotEmpty()) Text(unit, fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(start = 2.dp).alignByBaseline())
+            }
             Text(label, fontSize = 11.5.sp, color = Mut)
         }
     }
+}
+
+/**
+ * v0.8.0 电池控制卡（云端通道，与小程序当前版本一致，私售/租电通吃）：
+ * MOS 放电开关（二次确认+任务轮询）、充电限流（档位+自定义）、鸣笛寻电池（15s 节流）。
+ */
+@Composable
+private fun BatteryControlCard(mosFromSnapshot: Int?) {
+    val scope = rememberCoroutineScope()
+    var mosOn by remember { mutableStateOf<Boolean?>(null) } // null=未知
+    var mosBusy by remember { mutableStateOf(false) }
+    var mosMsg by remember { mutableStateOf("") }
+    var showMosConfirm by remember { mutableStateOf<Boolean?>(null) }
+
+    var chargeCur by remember { mutableStateOf<Int?>(null) }
+    var customText by remember { mutableStateOf("") }
+    var chargeMsg by remember { mutableStateOf("") }
+    var gears by remember { mutableStateOf(listOf(5, 10, 15, 20)) }
+    var maxCurrent by remember { mutableStateOf(20) }
+
+    var whistleCd by remember { mutableStateOf(0) }
+    var whistleMsg by remember { mutableStateOf("") }
+    var specEntries by remember { mutableStateOf(emptyList<BatteryRepository.SpecEntry>()) }
+    var showSpecDialog by remember { mutableStateOf(false) }
+
+    // 快照刷新同步 MOS 状态（处理中不动，避免轮询期间被覆盖）
+    LaunchedEffect(mosFromSnapshot) {
+        if (!mosBusy && mosFromSnapshot != null) mosOn = mosFromSnapshot == 1
+    }
+    // 进入页面：恢复进行中的 MOS 任务 + 读取限流当前值 + 拉规格（出厂图/档位/上限）
+    LaunchedEffect(Unit) {
+        runCatching {
+            val taskType = BatteryRepository.mosOngoingTaskType()
+            if (taskType != null) {
+                val targetOpen = taskType == 4
+                mosBusy = true
+                mosOn = targetOpen
+                mosMsg = "任务处理中…"
+                val r = BatteryRepository.mosWaitOngoing(targetOpen)
+                mosBusy = false
+                mosMsg = r.message
+                if (r.ok) mosOn = targetOpen
+            }
+            chargeCur = BatteryRepository.chargeCurrent().first
+            val specs = BatteryRepository.batterySpecs()
+            gears = specs.gearLevels
+            maxCurrent = specs.maxCurrent
+            specEntries = specs.entries
+        }
+    }
+    LaunchedEffect(whistleCd) {
+        if (whistleCd > 0) {
+            kotlinx.coroutines.delay(1000)
+            whistleCd -= 1
+        }
+    }
+
+    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            // --- MOS 放电开关 ---
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("MOS 放电", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text(
+                        when {
+                            mosBusy -> "任务处理中…（约 5~30 秒）"
+                            mosOn == true -> "已开启，可正常放电"
+                            mosOn == false -> "已关闭，放电限制中"
+                            else -> "状态未知，刷新后更新"
+                        },
+                        fontSize = 12.sp, color = Mut,
+                    )
+                }
+                Switch(
+                    checked = mosOn == true,
+                    onCheckedChange = { target -> showMosConfirm = target },
+                    enabled = loggedInCheck() && !mosBusy,
+                )
+            }
+            if (mosMsg.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(mosMsg, fontSize = 12.sp, color = if (mosMsg.startsWith("MOS")) Acc else Warn)
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = Line)
+            Spacer(Modifier.height(12.dp))
+
+            // --- 充电限流 ---
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("充电限流", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Spacer(Modifier.width(8.dp))
+                Text("当前 ${chargeCur?.let { "${it}A" } ?: "未知"}", fontSize = 12.sp, color = Mut)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                gears.forEach { g ->
+                    val capSelected = chargeCur == g
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (capSelected) Acc.copy(alpha = 0.15f) else Color.Transparent)
+                            .border(1.dp, if (capSelected) Acc else Line, RoundedCornerShape(10.dp))
+                            .clickable(enabled = loggedInCheck() && !mosBusy) {
+                                customText = g.toString()
+                                scope.launch {
+                                    val r = BatteryRepository.chargeCurrentSet(g, maxCurrent)
+                                    chargeMsg = r.message
+                                    if (r.ok) chargeCur = g
+                                }
+                            }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "${g}A",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (capSelected) Acc else Mut,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = customText,
+                    onValueChange = { customText = it.filter(Char::isDigit).take(3) },
+                    label = { Text("自定义 1-$maxCurrent A", fontSize = 11.5.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val v = customText.toIntOrNull() ?: return@OutlinedButton
+                        scope.launch {
+                            val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
+                            chargeMsg = r.message
+                            if (r.ok) chargeCur = v
+                        }
+                    },
+                    enabled = loggedInCheck() && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
+                ) { Text("设置", fontSize = 13.sp) }
+            }
+            if (chargeMsg.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(chargeMsg, fontSize = 12.sp, color = if (chargeMsg.contains("成功")) Acc else Warn)
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = Line)
+            Spacer(Modifier.height(12.dp))
+
+            // --- 电池出厂信息（规格整图，getBatterySpec 同源） ---
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("电池出厂信息", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text("电芯类型 / 串数 / 标称容量 / 保护值等规格说明", fontSize = 12.sp, color = Mut)
+                }
+                OutlinedButton(
+                    onClick = { showSpecDialog = true },
+                    enabled = specEntries.isNotEmpty(),
+                ) { Text(if (specEntries.isEmpty()) "暂无" else "查看", fontSize = 13.sp) }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = Line)
+            Spacer(Modifier.height(12.dp))
+
+            // --- 鸣笛寻电池 ---
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("鸣笛寻电池", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text(
+                        whistleMsg.ifEmpty { "电池鸣响数声，便于近场定位" },
+                        fontSize = 12.sp, color = Mut,
+                    )
+                }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val r = BatteryRepository.whistle()
+                            whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
+                            if (r.ok) whistleCd = 15
+                        }
+                    },
+                    enabled = loggedInCheck() && whistleCd <= 0,
+                    colors = ButtonDefaults.buttonColors(containerColor = Acc, contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White),
+                ) { Text(if (whistleCd > 0) "${whistleCd}s" else "鸣笛", fontSize = 13.sp) }
+            }
+        }
+    }
+
+    // 出厂参数面板：规格整图浏览（小程序同源 getBatterySpec）
+    if (showSpecDialog && specEntries.isNotEmpty()) {
+        SpecImageDialog(entries = specEntries, onDismiss = { showSpecDialog = false })
+    }
+
+    // MOS 二次确认（Q2 决策：防误触断电）
+    showMosConfirm?.let { target ->
+        AlertDialog(
+            onDismissRequest = { showMosConfirm = null },
+            title = { Text(if (target) "确认开启 MOS 放电" else "确认关闭 MOS 放电") },
+            text = {
+                Text(
+                    if (target) "开启后电池恢复放电输出。"
+                    else "关闭后电池将立即停止放电，连接的车辆会断电，确认继续？",
+                    fontSize = 13.5.sp, lineHeight = 18.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showMosConfirm = null
+                    scope.launch {
+                        mosBusy = true
+                        mosMsg = "任务处理中…"
+                        mosOn = target
+                        val r = BatteryRepository.mosSet(target)
+                        mosBusy = false
+                        mosMsg = r.message
+                        if (!r.ok) BatteryRepository.refresh() // 失败时刷新回真实状态
+                    }
+                }) { Text("确认${if (target) "开启" else "关闭"}", color = Bad) }
+            },
+            dismissButton = { TextButton(onClick = { showMosConfirm = null }) { Text("取消") } },
+        )
+    }
+}
+
+/** 控制入口门槛：登录且已设编号（未登录卡片不渲染，这里兜底防御） */
+private fun loggedInCheck(): Boolean =
+    AppStore.token.isNotEmpty() && AppStore.batterySn.isNotEmpty()
+
+/** 出厂参数面板：规格整图浏览（亮/暗自动选图 + 多型号切换），小程序电池信息页同源实现 */
+@Composable
+private fun SpecImageDialog(entries: List<BatteryRepository.SpecEntry>, onDismiss: () -> Unit) {
+    val dark = isDarkTheme()
+    var idx by remember { mutableIntStateOf(0) }
+    var bitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var err by remember { mutableStateOf("") }
+    val entry = entries.getOrNull(idx)
+
+    LaunchedEffect(entry?.model, dark) {
+        val e = entry ?: return@LaunchedEffect
+        loading = true
+        err = ""
+        val url = if (dark && e.darkUrl.isNotEmpty()) e.darkUrl else e.baseUrl
+        bitmap = BatteryRepository.fetchSpecImage(url)
+        loading = false
+        if (bitmap == null) err = "规格图加载失败，请稍后重试"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("电池出厂信息", fontWeight = FontWeight.Bold)
+                if (entries.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        entries.forEachIndexed { i, e ->
+                            Text(
+                                e.model.ifBlank { "型号${i + 1}" },
+                                fontSize = 12.5.sp,
+                                color = if (i == idx) Acc else Mut,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .border(1.dp, if (i == idx) Acc else Line, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .clickable { idx = i },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        text = {
+            Box(
+                Modifier
+                    .heightIn(max = 520.dp)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Acc)
+                        Spacer(Modifier.height(8.dp))
+                        Text("加载规格图…", fontSize = 12.5.sp, color = Mut)
+                    }
+                    bitmap != null -> Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            bitmap = bitmap!!,
+                            contentDescription = "电池出厂规格图",
+                            modifier = Modifier.fillMaxWidth(),
+                            contentScale = ContentScale.FillWidth,
+                        )
+                    }
+                    else -> Text(err, fontSize = 13.sp, color = Warn)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭", color = Acc) } },
+    )
 }
 
 private fun freshnessLabel(reportTime: Long): String {

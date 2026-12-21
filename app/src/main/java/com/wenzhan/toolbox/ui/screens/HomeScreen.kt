@@ -5,9 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -200,6 +202,20 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(Modifier.height(14.dp))
+                        // v0.8.0 老设备免编号:本机已绑定编号时不再展示编号输入,直接短信登录
+                        val hasBoundSn = AppStore.batterySn.length == SN_LENGTH
+                        if (notLoggedIn && hasBoundSn) {
+                            Text(
+                                "已绑定编号 ${AppStore.batterySn.take(3)}****${AppStore.batterySn.takeLast(3)}，重新登录无需再填",
+                                color = Mut, fontSize = 12.5.sp, lineHeight = 17.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { showSmsLogin = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("短信登录") }
+                        } else {
                         // v0.7.2 编号前置(防滥用验证码):14 位校验通过才开放短信登录
                         var snInput by remember { mutableStateOf(if (AppStore.batterySn.length == SN_LENGTH) AppStore.batterySn else "") }
                         val snOk = snInput.length == SN_LENGTH
@@ -230,6 +246,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 }
                             )
                         }
+                        }
                     }
                 }
             } else {
@@ -244,24 +261,27 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                 colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Column(Modifier.padding(18.dp)) {
+                // v0.8.0 电池卡收窄内边距:给圆环腾宽度(屏宽-页边距32-卡内边距16)
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         FreshnessChip(snap)
                         Text("72V · 20 串", color = Mut, fontSize = 13.5.sp)
                     }
                     if (snap == null) {
                         // 首次无数据：骨架占位(圆环同款修饰)
-                        Box(
-                            Modifier.fillMaxWidth(),
+                        // v0.8.0 圆环以屏宽为准(fillMaxWidth+1:1),数字随直径缩放,两侧仅留页边距
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().aspectRatio(1f),
                             contentAlignment = Alignment.Center,
                         ) {
+                            val d = maxWidth.value
                             Box(
                                 Modifier
-                                    .size(250.dp)
+                                    .fillMaxSize()
                                     .border(4.dp, Dim.copy(alpha = 0.35f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("--", fontSize = 94.sp, fontWeight = FontWeight.Bold, color = Dim)
+                                Text("--", fontSize = (d * 0.38f).sp, fontWeight = FontWeight.Bold, color = Dim)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -288,20 +308,22 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                             )
                         }
                         // v0.7.2 三轮反馈:数字改黄色(醒目)+加大占满圆留小缝;圆环淡化做衬(阈值色相不变,低电量仍红环警示)
+                        // v0.8.0 圆环以屏宽为准:fillMaxWidth+1:1 比例,直径≈可用宽度,数字/百分号随直径缩放更醒目
                         val numColor = if (isDarkTheme()) Color(0xFFF5C34D) else Color(0xFFC88A00)
-                        Box(
-                            Modifier.fillMaxWidth().scale(pctIntro.value),
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().aspectRatio(1f).scale(pctIntro.value),
                             contentAlignment = Alignment.Center,
                         ) {
+                            val d = maxWidth.value
                             Box(
                                 Modifier
-                                    .size(250.dp)
+                                    .fillMaxSize()
                                     .border(4.dp, pctColor.copy(alpha = 0.4f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text("$pct", fontSize = 130.sp, fontWeight = FontWeight.Bold, color = numColor, lineHeight = 130.sp)
-                                    Text("%", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = numColor.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 28.dp, start = 3.dp))
+                                    Text("$pct", fontSize = (d * 0.50f).sp, fontWeight = FontWeight.Bold, color = numColor, lineHeight = (d * 0.50f).sp)
+                                    Text("%", fontSize = (d * 0.13f).sp, fontWeight = FontWeight.Bold, color = numColor.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = (d * 0.11f).dp, start = 3.dp))
                                 }
                             }
                         }

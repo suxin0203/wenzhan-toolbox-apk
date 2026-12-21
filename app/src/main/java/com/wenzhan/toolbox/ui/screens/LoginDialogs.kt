@@ -139,8 +139,10 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
 
     // v0.7.2 防验证码滥用:第一步先填电池编号(14 位校验),通过后才能验证手机号。
     // 引导卡里已填过合法编号时自动跳过第一步。
-    var snInput by remember { mutableStateOf(if (AppStore.batterySn.length == SN_LENGTH) AppStore.batterySn else "") }
-    val snOk = snInput.length == SN_LENGTH
+    // v0.8.0 老设备免编号:本机已绑定过编号时,直接从手机号+验证码开始,不再重复确认编号。
+    val hasBoundSn = AppStore.batterySn.length == SN_LENGTH
+    var snInput by remember { mutableStateOf(if (hasBoundSn) AppStore.batterySn else "") }
+    val snOk = hasBoundSn || snInput.length == SN_LENGTH
 
     LaunchedEffect(countdown) {
         if (countdown > 0) { delay(1000); countdown -= 1 }
@@ -228,7 +230,7 @@ fun SmsLoginDialog(onDismiss: () -> Unit, onLoginSuccess: () -> Unit, onSwitchTo
                     onClick = {
                         if (mobile.length != 11) { status = "请输入 11 位手机号"; return@Button }
                         if (code.length < 4) { status = "请输入验证码"; return@Button }
-                        AppStore.batterySn = snInput  // 编号校验已过,登录确认时持久化(取消即还原)
+                        if (!hasBoundSn) AppStore.batterySn = snInput // 新设备编号校验已过,登录确认时持久化;老设备已有编号不覆盖
                         busy = true; status = "登录中…"
                         scope.launch {
                             val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }

@@ -6,7 +6,7 @@
 
 一套 Kotlin + Jetpack Compose 打造的全能电动车伴侣 App
 
-[![Version](https://img.shields.io/badge/version-0.7.1-14b8a6?style=flat-square)](../../releases)
+[![Version](https://img.shields.io/badge/version-0.8.1-14b8a6?style=flat-square)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](../../releases)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](#)
@@ -37,7 +37,8 @@
 | **蓝牙电显** | 纯本地解析周边电池广播（`编号+SOC` 协议），支持智霸 / 小哈系命名格式，多电池绑定与实时电量列表 |
 | **未知电池兼容** | 自动识别"仅编号广播"的换电 / 租电款电池并可绑定追踪在线状态；品牌规则表化，便于扩展适配 |
 | **深度探测（GATT）** | 内置只读协议调查工具：连接未知电池、枚举数据格、发送只读查询帧并全量记录，用于协议分析 |
-| **电量圆环** | 首页大数字电量 + 阈值变色圆环（低电量红色警示） |
+| **电池控制（云端）** | MOS 放电开关（二次确认）、充电限流（5/10/15/20A + 自定义）、鸣笛寻电池、出厂规格图查看——私售/租电通吃 |
+| **电量圆环** | 首页大数字电量 + 阈值变色圆环（低电量红色警示，屏宽自适应） |
 
 ### 🛵 车辆
 
@@ -52,6 +53,8 @@
 | --- | --- |
 | **门锁临时密码** | 动态临时密码生成（内测中） |
 | **二维码工具** | 文本生成二维码、扫码识别、图片解析 |
+| **Base64 工具** | 文本编码 / 解码（UTF-8），一键复制 |
+| **时间戳工具** | 时间戳 ↔ 日期互转（10/13 位自动识别），实时当前值 |
 | **蓝牙电量小组件** | 桌面电池电量卡片，后台定时刷新（默认关闭，按需开启） |
 | **悬浮胶囊** | 悬浮窗实时显示电量，可拖动、三档大小 |
 | **诊断日志** | 蓝牙全量广播留存 + 一键导出 / 分享，方便远程排查 |
@@ -69,6 +72,7 @@
 > - 系统要求：**Android 12（API 31）及以上**
 > - 安装包约 3MB，R8 精简 + 签名校验
 > - 蓝牙功能需要「附近的设备」权限；联网查询需要短信验证码登录
+> - **应用内升级**：安装本版本后，新版本发布可直接在「设置 → 检查版本更新」检测并下载安装（GitHub Releases 同源，支持断点续传与镜像加速），无需再访问网页
 
 ## 🛠️ 技术栈
 

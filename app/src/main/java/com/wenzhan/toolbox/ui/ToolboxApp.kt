@@ -49,6 +49,8 @@ import com.wenzhan.toolbox.ui.screens.Base64ToolScreen
 import com.wenzhan.toolbox.ui.screens.QrToolScreen
 import com.wenzhan.toolbox.ui.screens.TimestampToolScreen
 import com.wenzhan.toolbox.ui.screens.SettingsScreen
+import com.wenzhan.toolbox.ui.screens.AccountScreen
+import com.wenzhan.toolbox.ui.screens.WidgetScreen
 import com.wenzhan.toolbox.ui.screens.ToolsScreen
 
 private data class Tab(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
@@ -62,7 +64,7 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
     val tabs = listOf(
         Tab("home", "电池", RoundedBattery),
         Tab("tools", "工具", Icons.Filled.Widgets),
-        Tab("settings", "设置", Icons.Filled.Settings),
+        Tab("settings", "我的", Icons.Filled.Settings),
     )
     val isTab = tabs.any { it.route == route }
     val tabRoutes = tabs.map { it.route }.toSet()
@@ -101,8 +103,8 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 else fadeOut(tween(240)) + slideOutHorizontally(tween(280)) { it / 5 }
             },
         ) {
-            composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }) }
-            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenNiu = { nav.navigate("niu") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
+            composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }, onOpenAccount = { nav.navigate("account") }, onOpenNiu = { nav.navigate("niu") }, onOpenWidget = { nav.navigate("widget") }) }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
@@ -112,6 +114,8 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
             composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
+            composable("account") { AccountScreen(onBack = { nav.popBackStack() }) }
+            composable("widget") { WidgetScreen(onBack = { nav.popBackStack() }) }
         }
 
         if (isTab) {

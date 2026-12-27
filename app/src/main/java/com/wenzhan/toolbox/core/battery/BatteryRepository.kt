@@ -67,34 +67,44 @@ object BatteryRepository {
     @Volatile
     private var batterySignCache: Pair<String, String>? = null
 
-    fun refresh() {
-        if (_state.value.loading) return
-        _state.value = _state.value.copy(loading = true, error = null, expired = false)
+    /** 请求进行中标志：静默刷新也要防重入（loading 不置位时无法用它判断）。 */
+    @Volatile
+    private var refreshInFlight = false
+
+    /** silent=true：充电模式 60s 自动刷新用，不置 loading（无下拉指示、不闪"正在获取"），成功时顺带清旧错误。 */
+    fun refresh(silent: Boolean = false) {
+        if (refreshInFlight) return
+        refreshInFlight = true
+        if (!silent) _state.value = _state.value.copy(loading = true, error = null, expired = false)
         Thread {
-            val sn = AppStore.batterySn
-            val token = AppStore.token
-            if (sn.isEmpty() || token.isEmpty()) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    error = if (token.isEmpty()) "未登录" else "未设置电池 SN"
-                )
-                return@Thread
-            }
-            val resp = client.batteryDetail(sn)
-            when {
-                resp.expired -> {
-                    // 失效即清 token（小程序同款语义），设置页登录状态随之显示未登录
-                    AppStore.token = ""
-                    set(_state.value.copy(loading = false, expired = true))
+            try {
+                val sn = AppStore.batterySn
+                val token = AppStore.token
+                if (sn.isEmpty() || token.isEmpty()) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        error = if (token.isEmpty()) "未登录" else "未设置电池 SN"
+                    )
+                    return@Thread
                 }
-                !resp.success -> set(
-                    _state.value.copy(loading = false, error = resp.message ?: "code=${resp.code ?: "未知"}")
-                )
-                else -> client.parseSnapshot(resp.body)?.let { snap ->
-                    client.parseCustomerBatterySign(resp.body)?.let { batterySignCache = sn to it }
-                    lastSnapshot = BatteryRepository.Snapshot.from(snap)
-                    set(_state.value.copy(loading = false, snapshot = lastSnapshot))
-                } ?: set(_state.value.copy(loading = false, error = "返回解析失败"))
+                val resp = client.batteryDetail(sn)
+                when {
+                    resp.expired -> {
+                        // 失效即清 token（小程序同款语义），设置页登录状态随之显示未登录
+                        AppStore.token = ""
+                        set(_state.value.copy(loading = false, expired = true))
+                    }
+                    !resp.success -> set(
+                        _state.value.copy(loading = false, error = resp.message ?: "code=${resp.code ?: "未知"}")
+                    )
+                    else -> client.parseSnapshot(resp.body)?.let { snap ->
+                        client.parseCustomerBatterySign(resp.body)?.let { batterySignCache = sn to it }
+                        lastSnapshot = BatteryRepository.Snapshot.from(snap)
+                        set(_state.value.copy(loading = false, snapshot = lastSnapshot, error = null))
+                    } ?: set(_state.value.copy(loading = false, error = "返回解析失败"))
+                }
+            } finally {
+                refreshInFlight = false
             }
         }.start()
     }

@@ -73,7 +73,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
     var overlayPermissionHint by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
-        Text("设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
+        Text("我的", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         Spacer(Modifier.height(16.dp))
 
         // v0.7.1 账户卡已迁至「电池详情」页(登录状态跟随电池展示)
@@ -114,7 +114,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("通知栏常驻显示电量 / 温度 / 压差", color = Mut, fontSize = 12.5.sp)
                     }
                     Switch(checked = monitorOn, onCheckedChange = { on ->
                         if (on) {
@@ -130,7 +129,6 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("悬浮胶囊", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("悬浮在所有界面上，可拖动", color = Mut, fontSize = 12.5.sp)
                     }
                     Switch(checked = overlayOn, onCheckedChange = { on ->
                         if (on && !CapsuleOverlayService.canDraw(context)) {
@@ -187,7 +185,7 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                 ) {
                     Column {
                         Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("本地 500 条 · 报错时查看 · 可导出", color = Mut, fontSize = 12.5.sp)
+                        Text("本地 500 条 · 可导出", color = Mut, fontSize = 12.5.sp)
                     }
                     Text("›", color = Mut, fontSize = 16.sp)
                 }

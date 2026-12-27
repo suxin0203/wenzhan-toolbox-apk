@@ -1,5 +1,6 @@
 package com.wenzhan.toolbox.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,12 +8,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -29,11 +35,21 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,12 +59,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.wenzhan.toolbox.BuildConfig
 import com.wenzhan.toolbox.core.battery.BatteryFormat
 import com.wenzhan.toolbox.core.battery.BatteryRepository
@@ -56,9 +82,13 @@ import com.wenzhan.toolbox.core.remote.RemoteConfigClient
 import com.wenzhan.toolbox.core.remote.RemoteConfigRepository
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.Bg
+import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.CardBg2
+import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
@@ -73,7 +103,7 @@ private var sessionUpgradeShown = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenDetail: () -> Unit) {
+fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenNiu: () -> Unit = {}, onOpenWidget: () -> Unit = {}) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -123,6 +153,19 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
         ) BatteryRepository.refresh()
     }
 
+    // v0.8.x 充电模式：充电中每 60 秒静默刷新（预计充满时刻不越放越旧）；仅页面在前台(STARTED)时跑，离开即停
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val chargingNow = state.snapshot?.isCharging() == true
+    LaunchedEffect(chargingNow, lifecycleOwner) {
+        if (!chargingNow) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(60_000)
+                BatteryRepository.refresh(silent = true)
+            }
+        }
+    }
+
     // 公告触发判定：新 id + 未已读 + 本会话未弹过 → 打开弹窗（本会话只弹一次，切 tab 不重复）
     LaunchedEffect(cfg) {
         val p = cfg?.popup
@@ -135,23 +178,23 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
     }
 
     // v0.7.1 蓝牙模式:整页换成蓝牙电显内容(自带滚动);下拉刷新/远程禁用/登录引导仅智霸模式
-    if (mode == "ble") {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            HomeTopBar(mode = "ble", onSwitchMode = { switchMode("smart") })
-            BleBatteryContent()
-        }
-    } else {
-    PullToRefreshBox(
-        isRefreshing = state.loading,
-        onRefresh = { BatteryRepository.refresh() },
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-                // 底部留白：让内容可完整滚出液态玻璃底栏（栏高64dp+边距16dp+呼吸）
-                .padding(bottom = 96.dp)
-        ) {
-            HomeTopBar(mode = "smart", onSwitchMode = { switchMode("ble") })
+    // v0.8.2 方案 B：顶部「智霸电池 / 蓝牙电池」来源切换 + 固定底部「小牛调压 / 桌面小组件」
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        HomeTopBar(mode = mode, onOpenAccount = onOpenAccount)
+        SourceSwitch(mode = mode, onSelect = { switchMode(it) })
+        Box(Modifier.weight(1f)) {
+            if (mode == "ble") {
+                BleBatteryContent()
+            } else {
+                PullToRefreshBox(
+                    isRefreshing = state.loading,
+                    onRefresh = { BatteryRepository.refresh() },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(top = 8.dp, bottom = 12.dp)
+                    ) {
 
             if (disabled) {
                 // 远程禁用：整页替换为禁用视图
@@ -208,7 +251,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         val hasBoundSn = AppStore.batterySn.length == SN_LENGTH
                         if (notLoggedIn && hasBoundSn) {
                             Text(
-                                "已绑定编号 ${AppStore.batterySn.take(3)}****${AppStore.batterySn.takeLast(3)}，重新登录无需再填",
+                                "已绑定 ${AppStore.batterySn.take(3)}****${AppStore.batterySn.takeLast(3)}，无需再填",
                                 color = Mut, fontSize = 12.5.sp, lineHeight = 17.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
@@ -227,7 +270,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 val v = raw.uppercase().filter { it in 'A'..'Z' || it.isDigit() }.take(SN_LENGTH)
                                 snInput = v  // 仅入内存;下方按钮点击时才持久化
                             },
-                            label = { Text("电池编号（14 位字母数字，外壳可查）") },
+                            label = { Text("电池编号（14 位）") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -293,6 +336,13 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                                 fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Txt else Mut)
                         }
                     } else {
+                        // v0.8.x 充电模式：电流>0 时电池卡切换为十格电池 + 充电参数（F1 定稿），非充电态保持原圆环；Crossfade 过渡不硬跳
+                        // 注意：Crossfade 内部是 Box（叠加淡入淡出），多行内容必须自己包 Column，否则会叠画
+                        Crossfade(targetState = snap.isCharging(), label = "chargeMode") { isCharging ->
+                        Column(Modifier.fillMaxWidth()) {
+                        if (isCharging) {
+                            ChargeFocusCard(snap)
+                        } else {
                         val pctColor = when {
                             pct < 20 -> Bad
                             pct <= 30 -> Warn
@@ -333,12 +383,19 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                         }
                         Spacer(Modifier.height(12.dp))
                         StatusLine(snap)
+                        }
+                        }
+                        } // Column in Crossfade
                     }
                 }
             }
 
+            // 充电模式下骑行视角的三张重点卡 + 轻文本行隐藏（参数已并入充电卡，骑行参数弱化为一行灰字）
+            val charging = snap?.isCharging() == true
+
             Spacer(Modifier.height(14.dp))
 
+            if (!charging) {
             // 第二级：三张重点卡（温度档位：三元锂 45°C 充电上限 / 60°C 告警；压差 0.1V 红线）
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 val temp = snap?.let { BatteryFormat.tempC(it.temp).toDoubleOrNull() }
@@ -382,6 +439,7 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
                     Text("Ah", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
                 }
             }
+            } // !charging
 
             Spacer(Modifier.height(14.dp))
             Button(onClick = onOpenDetail, modifier = Modifier.fillMaxWidth()) {
@@ -390,8 +448,14 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             }
             }
+                    }
+                }
+            }
         }
-    }
+        Column(Modifier.fillMaxWidth().background(Bg)) {
+            HorizontalDivider(color = Line)
+            HomeFooter(onOpenNiu = onOpenNiu, onOpenWidget = onOpenWidget, modifier = Modifier.padding(top = 8.dp, bottom = 88.dp))
+        }
     }
 
     /* v0.8.x mock 升级弹窗暂隐藏（升级改走 GitHub 内嵌更新）；mock 通道代码保留备查
@@ -524,40 +588,17 @@ fun HomeScreen(onOpenDetail: () -> Unit) {
 }
 
 @Composable
-private fun HomeTopBar(mode: String, onSwitchMode: () -> Unit) {
+private fun HomeTopBar(mode: String, onOpenAccount: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (mode == "ble") {
-                Text("蓝牙电显", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "内测",
-                    fontSize = 11.5.sp,
-                    color = Warn,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .background(Warn.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            } else {
-                Text(
-                    (BatteryRepository.state.value.snapshot?.typeName
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { "智霸$it" }) ?: "智霸锂电",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Txt,
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // 编号未设置时不显示（新装 APP 不预置任何真实编号）
+            Text("电池", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Txt)
+            // 编号未设置时不显示（新装 APP 不预置任何真实编号）；掩码显示防旁观泄露
             if (mode == "smart" && AppStore.batterySn.isNotBlank()) {
-                // 黑盒实测建议:顶栏改掩码显示,防旁观泄露完整编号
+                Spacer(Modifier.width(8.dp))
                 Text(
                     AppStore.batterySn.take(3) + "****" + AppStore.batterySn.takeLast(3),
                     color = Mut,
@@ -567,31 +608,87 @@ private fun HomeTopBar(mode: String, onSwitchMode: () -> Unit) {
                         .background(Txt.copy(alpha = 0.06f), RoundedCornerShape(7.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (mode == "ble") {
+                Text(
+                    "内测",
+                    fontSize = 11.5.sp,
+                    color = Warn,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(Warn.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
                 Spacer(Modifier.width(8.dp))
             }
-            // v0.7.1 模式切换（替代原"↻ 刷新"按钮,下拉刷新已覆盖刷新语义）
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .background(Acc.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
-                    .clickable(onClick = onSwitchMode)
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(CardBg, CircleShape)
+                    .clickable(onClick = onOpenAccount),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    // v0.7.1 二轮反馈:换双向箭头(⇄),明确表达"切换"语义
-                    Icons.Filled.SwapHoriz,
-                    contentDescription = null,
-                    tint = Acc,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
+                Icon(Icons.Filled.Person, contentDescription = "智霸账户", tint = Txt, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** v0.8.2 来源切换：智霸电池（云端）/ 蓝牙电池（本地），取代原顶栏「⇄ 蓝牙」模式按钮。 */
+@Composable
+private fun SourceSwitch(mode: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            .background(CardBg, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        listOf("smart" to "智霸电池", "ble" to "蓝牙电池").forEach { (m, label) ->
+            val on = mode == m
+            Box(
+                Modifier.weight(1f).height(34.dp)
+                    .background(if (on) Acc.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(11.dp))
+                    .clickable { onSelect(m) },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    if (mode == "smart") "蓝牙" else "智霸",
+                    label,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Acc,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) Acc else Mut,
                 )
             }
+        }
+    }
+}
+
+/** 固定在底栏上方的两个入口：小牛调压 / 桌面小组件。 */
+@Composable
+private fun HomeFooter(onOpenNiu: () -> Unit, onOpenWidget: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FooterRow("小牛调压", "蓝牙连车机 · 48 / 60 / 72V", onOpenNiu)
+        FooterRow("桌面小组件", "4×2 · 充电时显示功率 / 电流 / 电压", onOpenWidget)
+    }
+}
+
+@Composable
+private fun FooterRow(title: String, sub: String, onClick: () -> Unit) {
+    OutlinedCard(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Line),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                Text(sub, fontSize = 11.5.sp, color = Mut, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Dim, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -695,5 +792,350 @@ private fun AnimatedNumText(
         color = color,
         modifier = modifier,
     )
+}
+
+// ===================== v0.8.x 充电模式（F1 定稿：十格横向电池为主视觉） =====================
+
+/** 充电判定，与 StatusLine 同口径：换算电流 > 0。 */
+private fun BatteryRepository.Snapshot.isCharging(): Boolean =
+    BatteryFormat.currentANum(current).let { !it.isNaN() && it > 0 }
+
+/** 十格电池格数（每格 10%）。 */
+private const val CHARGE_SEGMENTS = 10
+
+/** 格子状态：已充 / 正在充（底部往上充到比例） / 未充。 */
+private sealed interface SegState {
+    data object On : SegState
+    data class Part(val fraction: Float) : SegState
+    data object Off : SegState
+}
+
+/** 系统关闭动画（动画时长缩放=0）时所有动效静止，只留静态。 */
+@Composable
+private fun motionEnabled(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) != 0f
+        }.getOrDefault(true)
+    }
+}
+
+/** 充电卡主体：十格电池 → 状态行（药丸 + 放大的预计充满时刻）→ 3+2 参数 → 骑行参数灰字行。 */
+@Composable
+private fun ChargeFocusCard(snap: BatteryRepository.Snapshot) {
+    val pct = snap.volume
+    val currentA = BatteryFormat.currentANum(snap.current).let { if (it.isNaN()) 0.0 else it }
+    val volt = BatteryFormat.voltageV(snap.voltage).toDoubleOrNull()
+    val watts = if (volt != null) (volt * currentA).toInt() else 0
+    val phase = BatteryFormat.chargePhase(pct)
+    val clock = BatteryFormat.estFullClock(snap.estimateFull)
+    val remain = BatteryFormat.estFullRemainText(snap.estimateFull)
+    val fc = when {
+        pct < 20 -> Bad
+        pct <= 30 -> Warn
+        else -> Acc
+    }
+
+    SegmentBattery(pct, fc)
+    Spacer(Modifier.height(12.dp))
+
+    // 状态行两列锁死不换行：左药丸（文案短、自适应宽）、右时间块（右对齐、单行）
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChargePhasePill(phase)
+        Column(horizontalAlignment = Alignment.End) {
+            Row {
+                val hasClock = clock != null || phase == 2
+                Text("预计 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                Text(
+                    when {
+                        phase == 2 -> "已充满"
+                        clock != null -> clock
+                        else -> "--:--"
+                    },
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasClock) Txt else Dim,
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                if (phase != 2) Text(" 充满", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+            }
+            val sub = when {
+                phase == 2 -> "拔掉充电器吧"
+                clock == null -> if (phase == 1) "涓流充电" else "充电中"
+                phase == 1 -> "涓流充电 · 还需 $remain"
+                else -> "还需 $remain"
+            }
+            Text(sub, fontSize = 13.sp, color = Mut, maxLines = 1)
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    ChargeParamsGrid(snap, watts, currentA, volt)
+
+    // 充电时不骑行：骑行视角参数弱化为一行灰字
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("骑行参数", fontSize = 12.sp, color = Mut, fontWeight = FontWeight.Bold)
+        Text(
+            "SOH ${snap.soh}% · 循环 ${snap.cycle} 次 · 容量 ${BatteryFormat.capacityAh(snap.capacity)} Ah",
+            fontSize = 12.sp,
+            color = Dim,
+        )
+    }
+}
+
+/** 状态药丸：充电中 → ≥95% 即将充满 → 100% 实心已充满（文案短，防把时间块挤换行）。 */
+@Composable
+private fun ChargePhasePill(phase: Int) {
+    val motion = motionEnabled()
+    val transition = rememberInfiniteTransition(label = "pill")
+    val breath by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath",
+    )
+    val onAcc = MaterialTheme.colorScheme.onPrimary
+    val done = phase == 2
+    Row(
+        Modifier
+            .background(if (done) Acc else Acc.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Bolt,
+            contentDescription = null,
+            tint = if (done) onAcc else Acc,
+            modifier = Modifier.size(13.dp).alpha(if (motion && !done) breath else 1f),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            when {
+                done -> "已充满"
+                phase == 1 -> "即将充满"
+                else -> "充电中"
+            },
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (done) onAcc else Acc,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 十格横向电池：已充格带从左到右的缓慢涟漪，正在充的格子底部往上充到当前比例；百分比嵌在电池里。 */
+@Composable
+private fun SegmentBattery(pct: Int, fc: Color) {
+    val motion = motionEnabled()
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .height(100.dp)
+                .border(3.dp, Txt.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+                .background(Txt.copy(alpha = 0.05f), RoundedCornerShape(22.dp))
+                .padding(7.dp)
+        ) {
+            val innerW = maxWidth
+            // 一个无限动画源带 10 路错峰涟漪 + 1 路呼吸（调用顺序固定，重组稳定）
+            val transition = rememberInfiniteTransition(label = "seg")
+            val ripples = List(CHARGE_SEGMENTS) { i ->
+                transition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 0.74f,
+                    animationSpec = infiniteRepeatable(
+                        tween(1500, easing = FastOutSlowInEasing),
+                        RepeatMode.Reverse,
+                        initialStartOffset = StartOffset(i * 90),
+                    ),
+                    label = "seg$i",
+                )
+            }
+            val breath = transition.animateFloat(
+                initialValue = 1f,
+                targetValue = 0.6f,
+                animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse),
+                label = "breath",
+            )
+            val step = 100 / CHARGE_SEGMENTS
+            val full = pct / step
+            val frac = (pct % step).toFloat() / step
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (i in 0 until CHARGE_SEGMENTS) {
+                    val st: SegState = when {
+                        i < full -> SegState.On
+                        i == full && frac > 0f -> SegState.Part(frac)
+                        else -> SegState.Off
+                    }
+                    Segment(
+                        st, fc,
+                        ripple = if (motion) ripples[i].value else 1f,
+                        breath = if (motion) breath.value else 1f,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+            // 百分比嵌在电池里：默认紧跟已充区右侧的空白区；≥70% 空白区放不下时翻进已充区靠右 + 描边抠底（B 定稿）
+            val flipped = pct >= 70
+            if (flipped) {
+                Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    PctLabel(pct, outlined = true)
+                }
+            } else {
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .offset(x = innerW * pct / 100f + 18.dp)
+                            .align(Alignment.CenterStart)
+                    ) { PctLabel(pct, outlined = false) }
+                }
+            }
+        }
+        // 极耳
+        Box(
+            Modifier
+                .width(12.dp)
+                .height(48.dp)
+                .background(Txt.copy(alpha = 0.6f), RoundedCornerShape(0.dp, 8.dp, 8.dp, 0.dp))
+        )
+    }
+}
+
+@Composable
+private fun Segment(st: SegState, fc: Color, ripple: Float, breath: Float, modifier: Modifier) {
+    val shape = RoundedCornerShape(6.dp)
+    when (st) {
+        SegState.Off -> Box(modifier.background(Txt.copy(alpha = 0.07f), shape))
+        SegState.On -> Box(modifier.background(fc.copy(alpha = ripple), shape))
+        is SegState.Part -> Box(modifier.background(Txt.copy(alpha = 0.07f), shape)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(st.fraction)
+                    .align(Alignment.BottomCenter)
+                    .background(fc.copy(alpha = breath))
+            )
+        }
+    }
+}
+
+/**
+ * 百分比标签，数字始终深色（B 定稿）。outlined=true 时先按电池内底色描一层描边再叠数字：
+ * 浅色模式 = 白描边；深色模式 = 卡底色抠底（纯白描边 + 浅色字在绿色格子上会糊）。
+ */
+@Composable
+private fun PctLabel(pct: Int, outlined: Boolean) {
+    val outlineColor = if (isDarkTheme()) CardBg else Color.White
+    val base = LocalTextStyle.current
+    val strokeStyle = with(LocalDensity.current) {
+        base.copy(drawStyle = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    @Composable
+    fun layer(outline: Boolean) {
+        Row {
+            Text(
+                "$pct",
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 36.sp,
+                color = if (outline) outlineColor else Txt,
+                style = if (outline) strokeStyle else base,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Text(
+                "%",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (outline) outlineColor else Mut,
+                style = if (outline) strokeStyle else base,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+    }
+    if (outlined) {
+        Box {
+            layer(true)
+            layer(false)
+        }
+    } else {
+        layer(false)
+    }
+}
+
+/** 3+2 参数表：功率(一级,四位数自动缩字号) / 电流 / 电压 ‖ 电芯温度 / 单体压差；1px 分隔线。 */
+@Composable
+private fun ChargeParamsGrid(snap: BatteryRepository.Snapshot, watts: Int, currentA: Double, volt: Double?) {
+    val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
+    val tempColor = when {
+        temp == null -> Txt
+        temp >= 60 -> Bad
+        temp >= 45 -> Warn
+        else -> Acc
+    }
+    val diffColor = when {
+        snap.diffMv < 20 -> Acc
+        snap.diffMv < 100 -> Warn
+        else -> Bad
+    }
+    Column(Modifier.fillMaxWidth().border(1.dp, Line, RoundedCornerShape(12.dp))) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            ParamCell("功率", watts.toFloat(), 0, "W", BatteryFormat.wattFontSizeSp(watts), Acc, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
+            ParamCell("电流", currentA.toFloat(), 1, "A", 22f, Txt, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
+            ParamCell("电压", (volt ?: 0.0).toFloat(), 0, "V", 22f, Txt, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            ParamCell("电芯温度", (temp ?: 0.0).toFloat(), 0, "°C", 22f, tempColor, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
+            ParamCell("单体压差", snap.diffMv.toFloat(), 0, "mV", 22f, diffColor, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ParamCell(
+    label: String,
+    value: Float,
+    decimals: Int,
+    unit: String,
+    sizeSp: Float,
+    color: Color,
+    modifier: Modifier,
+) {
+    Column(modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 12.sp, color = Mut, maxLines = 1)
+        Row {
+            AnimatedNumText(
+                value.toDouble(), decimals, sizeSp.sp, FontWeight.Bold, color,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Text(
+                unit,
+                fontSize = 12.sp,
+                color = Mut,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 3.dp).alignByBaseline(),
+            )
+        }
+    }
 }
 

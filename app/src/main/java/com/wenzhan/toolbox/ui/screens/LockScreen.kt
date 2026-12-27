@@ -151,7 +151,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp)) {
                 if (managerPwd.isEmpty()) {
-                    Text("首次使用：设置管理员密码（6-12 位数字，与门锁小程序一致）", color = Mut, fontSize = 13.sp)
+                    Text("设置管理员密码（6-12 位数字）", color = Mut, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pwdInput,
@@ -178,7 +178,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("保存密码") }
                 } else {
-                    Text("下一次生成序号（0–99 循环，只能前进）", color = Mut, fontSize = 13.sp)
+                    Text("下一次生成序号（0–99）", color = Mut, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = nextIndex.toString(),

@@ -1,6 +1,7 @@
 package com.wenzhan.toolbox.core.battery
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** 换算公式与官方小程序对照（2026-09-11 用户真机截图核对）。 */
@@ -48,5 +49,55 @@ class BatteryFormatTest {
         // 官方: chargePowers = 电流A × 电压V
         assertEquals("98", BatteryFormat.chargeWatt("6123", "8000"))
         assertEquals("0", BatteryFormat.chargeWatt("6000", "8100"))
+    }
+
+    // ---------- v0.8.x 充电模式（首页 F1 定稿） ----------
+
+    @Test
+    fun estFullRemainMinutes_parsesOrNone() {
+        assertEquals(80, BatteryFormat.estFullRemainMinutes("80"))
+        assertEquals(80, BatteryFormat.estFullRemainMinutes(" 80.7 ")) // 小数/空白按分钟取整
+        assertNull(BatteryFormat.estFullRemainMinutes("-"))
+        assertNull(BatteryFormat.estFullRemainMinutes(""))
+        assertNull(BatteryFormat.estFullRemainMinutes("0")) // 0 视为无效，不显示时刻
+        assertNull(BatteryFormat.estFullRemainMinutes("-5"))
+    }
+
+    @Test
+    fun estFullClock_addsMinutesToNow() {
+        // 13:15 + 80 分钟 = 14:35
+        val now = java.util.Calendar.getInstance().apply {
+            clear(); set(2026, java.util.Calendar.DECEMBER, 28, 13, 15, 0)
+        }.timeInMillis
+        assertEquals("14:35", BatteryFormat.estFullClock("80", now))
+        // 23:50 + 20 分钟跨天 → 00:10
+        val late = java.util.Calendar.getInstance().apply {
+            clear(); set(2026, java.util.Calendar.DECEMBER, 28, 23, 50, 0)
+        }.timeInMillis
+        assertEquals("00:10", BatteryFormat.estFullClock("20", late))
+        assertNull(BatteryFormat.estFullClock("-", now))
+    }
+
+    @Test
+    fun estFullRemainText_formats() {
+        assertEquals("1 小时 20 分", BatteryFormat.estFullRemainText("80"))
+        assertEquals("2 小时", BatteryFormat.estFullRemainText("120"))
+        assertEquals("45 分", BatteryFormat.estFullRemainText("45"))
+        assertNull(BatteryFormat.estFullRemainText("--"))
+    }
+
+    @Test
+    fun chargePhase_thresholds() {
+        assertEquals(0, BatteryFormat.chargePhase(62))
+        assertEquals(1, BatteryFormat.chargePhase(95)) // 涓流 / 即将充满
+        assertEquals(1, BatteryFormat.chargePhase(99))
+        assertEquals(2, BatteryFormat.chargePhase(100))
+    }
+
+    @Test
+    fun wattFontSize_shrinksOnFourDigits() {
+        assertEquals(26f, BatteryFormat.wattFontSizeSp(999))
+        assertEquals(20f, BatteryFormat.wattFontSizeSp(1000))
+        assertEquals(20f, BatteryFormat.wattFontSizeSp(1660)) // 83V × 20A 上限
     }
 }

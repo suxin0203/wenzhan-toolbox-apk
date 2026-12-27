@@ -49,4 +49,42 @@ object BatteryFormat {
     /** 定位坐标：统一 6 位小数（GPS 标准精度，可直接粘贴到地图）。 */
     fun coordText(lng: Double, lat: Double): String =
         String.format(java.util.Locale.US, "%.6f, %.6f", lng, lat)
+
+    // ---------- v0.8.x 充电模式（首页 F1 定稿） ----------
+
+    /** 预计充满剩余分钟数（estimateFullTime 原始字段）；空/非数字/≤0 返回 null（不显示时刻）。 */
+    fun estFullRemainMinutes(raw: String): Int? =
+        raw.trim().toDoubleOrNull()?.toInt()?.takeIf { it > 0 }
+
+    /** 预计充满时刻 "HH:mm" = 手机当前时间 + 剩余分钟；无有效剩余时间返回 null。 */
+    fun estFullClock(raw: String, nowMillis: Long = System.currentTimeMillis()): String? {
+        val m = estFullRemainMinutes(raw) ?: return null
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis + m * 60_000L }
+        return String.format(
+            java.util.Locale.US, "%02d:%02d",
+            cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE),
+        )
+    }
+
+    /** 剩余时长文案："1 小时 20 分" / "45 分"；无有效剩余时间返回 null。 */
+    fun estFullRemainText(raw: String): String? {
+        val m = estFullRemainMinutes(raw) ?: return null
+        val h = m / 60
+        val r = m % 60
+        return when {
+            h > 0 && r > 0 -> "$h 小时 $r 分"
+            h > 0 -> "$h 小时"
+            else -> "$r 分"
+        }
+    }
+
+    /** 充电阶段：0=充电中 1=即将充满(涓流,≥95%) 2=已充满(100%)。 */
+    fun chargePhase(pct: Int): Int = when {
+        pct >= 100 -> 2
+        pct >= 95 -> 1
+        else -> 0
+    }
+
+    /** 功率数字字号(sp)：≥1000W 四位数降一档，防撑格（最大 83V×20A=1660W 已验证）。 */
+    fun wattFontSizeSp(watts: Int): Float = if (watts >= 1000) 20f else 26f
 }

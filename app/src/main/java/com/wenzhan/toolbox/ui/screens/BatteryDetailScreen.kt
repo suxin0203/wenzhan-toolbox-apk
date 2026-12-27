@@ -74,23 +74,8 @@ import java.util.Locale
 fun BatteryDetailScreen(onBack: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
-    // 电池设置（从设置页迁入：编号 + 刷新间隔，手动点保存生效，避免误触改错）
-    var sn by remember { mutableStateOf(AppStore.batterySn) }
-    var intervalText by remember { mutableStateOf(AppStore.intervalSec.toString()) }
-    var savedHint by remember { mutableStateOf("") }
-    // v0.7.1 登录账户行(自设置页迁入):未登录可就地登录,已登录可复制 Token
-    var tokenSet by remember { mutableStateOf(AppStore.token.isNotEmpty()) }
-    var showSmsLogin by remember { mutableStateOf(false) }
-    var showTokenLogin by remember { mutableStateOf(false) }
-    var showSaveConfirm by remember { mutableStateOf(false) }
-    // token 失效感知:后台刷新发现过期会清 AppStore.token,账户行随之降级为未登录(防复制空 token)
-    val tokenValid = tokenSet && !state.expired && AppStore.token.isNotEmpty()
-    LaunchedEffect(savedHint) {
-        if (savedHint.isNotEmpty()) {
-            kotlinx.coroutines.delay(2000)
-            savedHint = ""
-        }
-    }
+    // v0.8.2 账户与设置已迁到「智霸账户」页（首页右上角人像进入）；详情页只保留读数与电池控制
+    val tokenSet = remember { AppStore.token.isNotEmpty() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +87,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         if (snap == null) {
-            Text("暂无数据 · 先在首页刷新，或检查下方电池编号", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
+            Text("暂无数据 · 先在首页刷新", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
         }
 
         if (snap != null) {
@@ -218,79 +203,6 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
 
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text("账户与设置", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                // 登录账户(原独立卡合并入本卡,信息架构归组)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("登录账户", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            if (tokenValid) {
-                                val m = AppStore.loginMobile
-                                if (m.length == 11) "已登录 · " + m.take(3) + "****" + m.takeLast(4)
-                                else "已登录 · " + AppStore.token.take(8) + "…"
-                            } else "未登录 · 点击登录",
-                            color = if (tokenValid) Acc else Warn,
-                            fontSize = 12.5.sp,
-                            modifier = Modifier.clickable(enabled = !tokenValid) { showSmsLogin = true },
-                        )
-                    }
-                    val clipCtx = androidx.compose.ui.platform.LocalContext.current
-                    if (tokenValid) {
-                        var copiedToken by remember { mutableStateOf(false) }
-                        LaunchedEffect(copiedToken) {
-                            if (copiedToken) { kotlinx.coroutines.delay(2000); copiedToken = false }
-                        }
-                        Text(
-                            if (copiedToken) "✓ 已复制" else "复制 Token",
-                            color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable {
-                                val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                cm.setPrimaryClip(android.content.ClipData.newPlainText("token", AppStore.token))
-                                copiedToken = true
-                            },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = Line)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = sn,
-                    onValueChange = { sn = it.uppercase().filter { ch -> ch in 'A'..'Z' || ch.isDigit() }.take(14) },
-                    label = { Text("电池编号 batterySn") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动刷新间隔", color = Mut, fontSize = 13.5.sp)
-                    OutlinedTextField(
-                        value = intervalText,
-                        onValueChange = { raw ->
-                            intervalText = raw.filter(Char::isDigit).take(4)
-                        },
-                        modifier = Modifier.width(110.dp),
-                        singleLine = true,
-                        trailingIcon = { Text("秒", fontSize = 12.5.sp, color = Mut) }
-                    )
-                }
-                Text("默认 60 秒 · 息屏后自动降为 5 分钟", color = Mut, fontSize = 12.sp)
-                if (savedHint.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("✓ " + savedHint, color = Acc, fontSize = 12.5.sp)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { showSaveConfirm = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("保存") }
-            }
-        }
 
         // ===== v0.8.0 电池控制（云端通道，与小程序一致）：MOS 放电 / 充电限流 / 鸣笛寻电池 =====
         if (tokenSet) {
@@ -300,41 +212,6 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
         }
 
-
-        if (showSaveConfirm) {
-            AlertDialog(
-                onDismissRequest = { showSaveConfirm = false },
-                title = { Text("确认保存电池设置") },
-                text = { Text("编号：${sn.ifBlank { "（空）" }}\n刷新间隔：${intervalText.ifBlank { "60" }} 秒") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (sn.isBlank()) {
-                            savedHint = "编号不能为空"
-                        } else {
-                            AppStore.batterySn = sn.trim()
-                            intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
-                            savedHint = "已保存"
-                            com.wenzhan.toolbox.core.battery.BatteryRepository.refresh()
-                        }
-                        showSaveConfirm = false
-                    }) { Text("确认保存") }
-                },
-                dismissButton = { TextButton(onClick = { showSaveConfirm = false }) { Text("取消") } },
-            )
-        }
-        if (showSmsLogin) {
-            SmsLoginDialog(
-                onDismiss = { showSmsLogin = false },
-                onLoginSuccess = { showSmsLogin = false; tokenSet = AppStore.token.isNotEmpty() },
-                onSwitchToToken = { showSmsLogin = false; showTokenLogin = true },
-            )
-        }
-        if (showTokenLogin) {
-            TokenLoginDialog(
-                onDismiss = { showTokenLogin = false; tokenSet = AppStore.token.isNotEmpty() },
-                onSwitchToSms = { showTokenLogin = false; showSmsLogin = true },
-            )
-        }
     }
 }
 
@@ -541,7 +418,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("电池出厂信息", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Text("电芯类型 / 串数 / 标称容量 / 保护值等规格说明", fontSize = 12.sp, color = Mut)
+                    Text("规格说明", fontSize = 12.sp, color = Mut)
                 }
                 OutlinedButton(
                     onClick = { showSpecDialog = true },

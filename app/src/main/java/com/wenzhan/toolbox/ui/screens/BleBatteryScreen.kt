@@ -59,6 +59,7 @@ import com.wenzhan.toolbox.core.blebattery.BleBatteryParser
 import com.wenzhan.toolbox.core.blebattery.GattProbeClient
 import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.widget.BleWidgetService
+import com.wenzhan.toolbox.ui.components.InfoDot
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Line
@@ -237,7 +238,7 @@ fun BleBatteryContent() {
         // ===== 已绑定电池（大卡：核心展示，不折叠）=====
         SectionLabel("已绑定电池")
         if (codes.isEmpty()) {
-            Text("暂无绑定，扫描后在下方列表点「绑定」即可", color = Dim, fontSize = 13.sp)
+            Text("暂无绑定", color = Dim, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
         }
         codes.forEach { c ->
@@ -445,11 +446,6 @@ fun BleBatteryContent() {
         Spacer(Modifier.height(4.dp))
         OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                // 常显提示：不点「探测」就只有基础功能，不会连接任何设备
-                Text(
-                    "默认只运行基础扫描（被动听广播），不连接任何设备。点列表里仅编号电池的「探测」才开始深度探测：读取公开数据 + 发送只读查询指令（无设置/解锁类指令），自动断开。",
-                    color = Mut, fontSize = 11.5.sp, lineHeight = 15.sp,
-                )
                 if (probeState.phase != GattProbeClient.Phase.IDLE) {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -461,7 +457,7 @@ fun BleBatteryContent() {
                 }
                 if (probeState.phase == GattProbeClient.Phase.DONE) {
                     Spacer(Modifier.height(4.dp))
-                    Text("下一步：诊断日志 → 分享/导出发回，即可分析电量字段", color = Mut, fontSize = 11.5.sp)
+                    Text("已完成 · 可到诊断日志导出", color = Mut, fontSize = 11.5.sp)
                 }
             }
         }
@@ -516,7 +512,7 @@ fun BleBatteryContent() {
             OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp)) {
                     // v0.7.1 整改:说明日志内容与用法,导出前先看「扫描已停止」汇总行
-                    Text("全量记录周边广播（含厂商数据 / 原始载荷），可导出离线分析；「扫描已停止」行有本次汇总", color = Mut, fontSize = 11.5.sp)
+                    Text("含厂商数据 / 原始载荷；「扫描已停止」行有本次汇总", color = Mut, fontSize = 11.5.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth()) {
                     // v0.7.1 二轮反馈:按钮两字防换行 + 紧凑内边距,三按钮必单行
@@ -573,9 +569,9 @@ fun BleBatteryContent() {
             text = {
                 Column {
                     Text(
-                        "看到某块电池当前电量时输入（如 79），列表只显示匹配的；几分钟后电量变了再换新数字，两轮都命中的就是你的电池。",
-                        fontSize = 13.5.sp,
-                        lineHeight = 19.sp,
+                        "输入当前电量（如 79），只看匹配的未绑定电池；电量变了再换数字，两轮都命中的就是你的。",
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         color = Mut,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -609,40 +605,6 @@ private fun SectionLabel(text: String, info: String? = null) {
         }
     }
     Spacer(Modifier.height(8.dp))
-}
-
-/** 问号说明点：点击弹出悬浮说明层（Popup 浮层，不撑开页面布局）。 */
-@Composable
-private fun InfoDot(text: String) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            "?",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (open) Acc else Mut,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier
-                .size(16.dp)
-                .background(if (open) Acc.copy(alpha = 0.15f) else Line, CircleShape)
-                .clickable { open = !open }
-                .wrapContentSize(Alignment.Center),
-        )
-        // DropdownMenu:悬浮在 ? 下方且不撑布局;官方组件已处理"点外部关闭"的时序(直用 Popup+focusable 有当帧竞态闪退)
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            modifier = Modifier.width(272.dp),
-        ) {
-            Text(
-                text,
-                color = Txt,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier.padding(10.dp),
-            )
-        }
-    }
 }
 
 // ---- 绑定列表持久化（JSON 数组 of 编号字符串）----

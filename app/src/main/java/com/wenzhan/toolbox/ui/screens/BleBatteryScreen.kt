@@ -101,6 +101,7 @@ fun BleBatteryContent() {
     var suspectsExpanded by remember { mutableStateOf(false) }
     var logExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var showAdv by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -235,6 +236,7 @@ fun BleBatteryContent() {
         }
         Spacer(Modifier.height(14.dp))
 
+        if (!showAdv) {
         // ===== 已绑定电池（大卡：核心展示，不折叠）=====
         SectionLabel("已绑定电池")
         if (codes.isEmpty()) {
@@ -418,6 +420,26 @@ fun BleBatteryContent() {
         }
 
         Spacer(Modifier.height(14.dp))
+        OutlinedCard(
+            Modifier.fillMaxWidth().clickable { showAdv = true },
+            colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("高级与诊断", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text("深度探测 · 自动刷新 · 诊断日志", fontSize = 11.5.sp, color = Mut)
+                }
+                Text("›", color = Mut, fontSize = 18.sp)
+            }
+        }
+        } // !showAdv
+
+        if (showAdv) {
+        Row(Modifier.fillMaxWidth().clickable { showAdv = false }, verticalAlignment = Alignment.CenterVertically) {
+            Text("← 高级与诊断", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Acc)
+        }
+        Spacer(Modifier.height(12.dp))
         // ===== 深度探测（GATT，手动触发；分层设计：基础=被动广播（默认），深度=主动连接（显式点击））=====
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(3.dp).height(13.dp).background(Acc, RoundedCornerShape(2.dp)))
@@ -558,6 +580,7 @@ fun BleBatteryContent() {
                 }
             }
         }
+        } // showAdv
         Spacer(Modifier.height(20.dp))
     }
 

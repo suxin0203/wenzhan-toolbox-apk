@@ -184,8 +184,8 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("请求日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("本地 500 条 · 可导出", color = Mut, fontSize = 12.5.sp)
+                        Text("日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Text("请求 / 蓝牙 / 小牛", color = Mut, fontSize = 12.5.sp)
                     }
                     Text("›", color = Mut, fontSize = 16.sp)
                 }

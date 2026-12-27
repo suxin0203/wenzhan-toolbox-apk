@@ -162,6 +162,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
 
     // ---- 更多/日志/开发者模式 ----
     var moreOpen by remember { mutableStateOf(false) }
+    var step by remember { mutableStateOf(1) } // v0.8.3 向导：1 连接 2 方案 3 电压 4 确认
+    var showTools by remember { mutableStateOf(false) } // v0.8.3 工程模式（原「更多功能」）
     var extraOpen by remember { mutableStateOf(false) }
     var logOpen by remember { mutableStateOf(false) }
     var devOpen by remember { mutableStateOf(false) }
@@ -418,6 +420,17 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Spacer(Modifier.weight(1f))
             Text(
+                "工程",
+                fontSize = 12.5.sp,
+                color = Mut,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .border(1.dp, Line, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .clickable { showTools = true },
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
                 "必读",
                 fontSize = 12.5.sp,
                 color = Acc,
@@ -430,6 +443,25 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
 
+        // v0.8.3 四步向导：① 连接 → ② 方案 → ③ 电压 → ④ 确认
+        if (!showTools) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("① 连接", "② 方案", "③ 电压", "④ 确认").forEachIndexed { i, label ->
+                    val idx = i + 1
+                    val on = step == idx
+                    val done = step > idx
+                    Column(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth().height(4.dp).background(if (done || on) Acc.copy(alpha = if (on) 0.55f else 1f) else Line, RoundedCornerShape(2.dp)))
+                        Spacer(Modifier.height(4.dp))
+                        Text(label, fontSize = 11.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Acc else if (done) Txt else Dim)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+
+        if (!showTools) {
+        if (step == 1) {
         // ================= ① 连接车辆 =================
         OutlinedCard(
             Modifier.fillMaxWidth(),
@@ -524,8 +556,42 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
             }
         }
+        } // step == 1
+        if (step == 1) {
+            Spacer(Modifier.height(10.dp))
+            val connected1 = connState == BleConnState.SERVICE_DISCOVERED
+            Button(
+                onClick = { step = 2 },
+                enabled = connected1,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Acc,
+                    contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White,
+                    disabledContainerColor = CardBg2,
+                    disabledContentColor = Dim,
+                ),
+            ) { Text(if (connected1) "下一步：选择方案" else "① 请先连接车辆", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+        }
+        if (step > 1) {
+            OutlinedCard(
+                Modifier.fillMaxWidth().clickable { step = 1 },
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (connState == BleConnState.SERVICE_DISCOVERED) "已连接车机" else "未连接车机",
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = if (connState == BleConnState.SERVICE_DISCOVERED) Acc else Warn,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text("更换 ›", fontSize = 12.5.sp, color = Mut)
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
 
+        if (step >= 2) {
         // ================= ② 车型与电压 =================
         OutlinedCard(
             Modifier.fillMaxWidth(),
@@ -533,6 +599,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(Modifier.padding(14.dp).animateContentSize(tween(220))) {
+                if (step == 2) {
                 Text("② 选择方案", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(10.dp))
 
@@ -581,7 +648,21 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = { step = 3 },
+                    enabled = connState == BleConnState.SERVICE_DISCOVERED,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Acc,
+                        contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White,
+                        disabledContainerColor = CardBg2,
+                        disabledContentColor = Dim,
+                    ),
+                ) { Text("下一步：选择电压", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                } // step == 2
 
+                if (step == 3) {
                 Spacer(Modifier.height(14.dp))
                 Text("③ 选择电压", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
                 Spacer(Modifier.height(8.dp))
@@ -620,6 +701,19 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = { step = 4 },
+                    enabled = selectedVoltage != null && !connTestRunning && !awaitingCar,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Acc,
+                        contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White,
+                        disabledContainerColor = CardBg2,
+                        disabledContentColor = Dim,
+                    ),
+                ) { Text(if (selectedVoltage == null) "③ 请先选择电压" else "下一步：确认调压 · ${selectedVoltage?.volts}V", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                } // step == 3
                 if (awaitingCar) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -642,6 +736,25 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
 
+                if (step == 4) {
+                // 第 4 步：确认摘要（v0.8.3 向导）
+                Column(
+                    Modifier.fillMaxWidth().background(CardBg2, RoundedCornerShape(14.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("协议方案", fontSize = 12.5.sp, color = Mut)
+                        Text(
+                            if (family == NiuProtocolFamily.RS485) "485 · ${selectedVoltage?.volts ?: "--"}V / ${currentCode.ah}Ah" else family.label,
+                            fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt,
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("目标电压", fontSize = 12.5.sp, color = Mut)
+                        Text(selectedVoltage?.let { "${it.volts} V" } ?: "未选择", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 // ④ 确定调压:连接车机且已选电压才点亮(v0.8.0 终步统一发送,置灰时按钮文案直接告诉用户缺什么)
                 val connected = connState == BleConnState.SERVICE_DISCOVERED
                 Button(
@@ -680,11 +793,26 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                     )
                 }
+                Text(
+                    "上一步：修改电压",
+                    fontSize = 13.sp, color = Acc, fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { step = 3 },
+                )
+                } // step == 4
             }
         }
+        } // step >= 2
         Spacer(Modifier.height(10.dp))
 
-        // ================= 更多(其他功能/日志/开发者模式) =================
+        } // !showTools
+
+        // ================= 工程模式（原「更多功能」：其他功能/日志/开发者模式） =================
+        if (showTools) {
+        Row(Modifier.fillMaxWidth().clickable { showTools = false }, verticalAlignment = Alignment.CenterVertically) {
+            Text("← 工程模式", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Acc)
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedCard(
             Modifier.fillMaxWidth(),
             colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
@@ -699,7 +827,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     Text(if (moreOpen) "▴" else "▾", fontSize = 13.5.sp, color = Mut)
                 }
-                if (moreOpen) {
+                if (moreOpen || showTools) {
                     Spacer(Modifier.height(10.dp))
 
                     // --- 其他功能 ---
@@ -925,6 +1053,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
             }
         }
+        } // showTools
     }
 
     // 发送确认弹窗

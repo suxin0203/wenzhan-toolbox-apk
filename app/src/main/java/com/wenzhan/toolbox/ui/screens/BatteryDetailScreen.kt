@@ -76,6 +76,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     val snap = state.snapshot
     // v0.8.2 账户与设置已迁到「智霸账户」页（首页右上角人像进入）；详情页只保留读数与电池控制
     val tokenSet = remember { AppStore.token.isNotEmpty() }
+    var tab by remember { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,7 +86,10 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
             Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
         }
         Spacer(Modifier.height(8.dp))
+        DetailTabs(tab) { tab = it }
+        Spacer(Modifier.height(6.dp))
 
+        if (tab == 0) {
         if (snap == null) {
             Text("暂无数据 · 先在首页刷新", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
         }
@@ -200,18 +204,42 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(10.dp))
-
+        }
         }
 
-
-        // ===== v0.8.0 电池控制（云端通道，与小程序一致）：MOS 放电 / 充电限流 / 鸣笛寻电池 =====
-        if (tokenSet) {
-            Spacer(Modifier.height(16.dp))
-            Text("电池控制", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+        // ===== 控制：MOS 放电 / 充电限流 / 出厂信息 / 鸣笛（v0.8.3 概览 / 控制 分段） =====
+        if (tab == 1) {
             Spacer(Modifier.height(8.dp))
-            BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
+            if (tokenSet) {
+                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
+            } else {
+                OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("登录后可用电池控制", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+                }
+            }
         }
 
+    }
+}
+
+/** v0.8.3 详情页分段：概览（读数）/ 控制（电池控制）。 */
+@Composable
+private fun DetailTabs(tab: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(CardBg, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(0 to "概览", 1 to "控制").forEach { (idx, label) ->
+            val on = tab == idx
+            Box(
+                Modifier.weight(1f).height(34.dp)
+                    .background(if (on) Acc.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(11.dp))
+                    .clickable { onSelect(idx) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Acc else Mut)
+            }
+        }
     }
 }
 

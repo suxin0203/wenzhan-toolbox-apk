@@ -6,7 +6,7 @@
 
 一套 Kotlin + Jetpack Compose 打造的全能电动车伴侣 App
 
-[![Version](https://img.shields.io/badge/version-0.8.1-14b8a6?style=flat-square)](../../releases)
+[![Version](https://img.shields.io/badge/version-0.8.2-14b8a6?style=flat-square)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](../../releases)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](#)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](#)
@@ -73,6 +73,7 @@
 > - 安装包约 3MB，R8 精简 + 签名校验
 > - 蓝牙功能需要「附近的设备」权限；联网查询需要短信验证码登录
 > - **应用内升级**：安装本版本后，新版本发布可直接在「设置 → 检查版本更新」检测并下载安装（GitHub Releases 同源，支持断点续传与镜像加速），无需再访问网页
+> - **v0.8.2 布局重构（方案 B）**：底栏改名 电池 / 工具 / 我的；首页顶部「智霸电池 / 蓝牙电池」来源切换，右上角进入「智霸账户」，底部固定「小牛调压 / 桌面小组件」入口；新增 桌面小组件 说明页；长说明统一收进「?」问号（点开才显示）
 
 ## 🛠️ 技术栈
 

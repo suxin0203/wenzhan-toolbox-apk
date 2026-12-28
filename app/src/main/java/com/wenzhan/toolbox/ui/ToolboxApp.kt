@@ -110,12 +110,10 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                     onOpenDetail = { nav.navigate("batteryDetail") },
                     onOpenControl = { nav.navigate("batteryControl") },
                     onOpenAccount = { nav.navigate("account") },
-                    onOpenNiu = { nav.navigate("niu") },
-                    onOpenWidget = { nav.navigate("widget") },
                     onOpenLogin = { token -> nav.navigate(if (token) "login?token=1" else "login") },
                 )
             }
-            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }, onOpenNiu = { nav.navigate("niu") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }, onOpenWidget = { nav.navigate("widget") }, onOpenAbout = { nav.navigate("about") }) }
             composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
             composable("batteryControl") { BatteryControlScreen(onBack = { nav.popBackStack() }) }

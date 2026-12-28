@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.ElectricBike
 import androidx.compose.material.icons.outlined.Widgets
 import com.wenzhan.toolbox.ui.components.Mono
 import com.wenzhan.toolbox.ui.components.WzBtn
@@ -40,7 +39,6 @@ import com.wenzhan.toolbox.ui.components.WzField
 import com.wenzhan.toolbox.ui.components.WzIconBtn
 import com.wenzhan.toolbox.ui.components.WzLabel
 import com.wenzhan.toolbox.ui.components.WzPill
-import com.wenzhan.toolbox.ui.components.WzRow
 import com.wenzhan.toolbox.ui.components.WzSegs
 import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.components.WzWarnBox
@@ -133,7 +131,7 @@ private var sessionForcedUpdate = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenNiu: () -> Unit = {}, onOpenWidget: () -> Unit = {}, onOpenControl: () -> Unit = onOpenDetail, onOpenLogin: (Boolean) -> Unit = {}) {
+fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenControl: () -> Unit = onOpenDetail, onOpenLogin: (Boolean) -> Unit = {}) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val remoteState by RemoteConfigRepository.state.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -216,7 +214,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
         )
         Box(Modifier.weight(1f)) {
             if (mode == "ble") {
-                BleBatteryContent(onOpenNiu = onOpenNiu)
+                BleBatteryContent()
             } else {
                 PullToRefreshBox(
                     isRefreshing = state.loading,
@@ -350,16 +348,12 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                     WzBtn("控制", onClick = onOpenControl, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
                     WzBtn("详情", onClick = onOpenDetail, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
                 }
+                Spacer(Modifier.height(12.dp))
+                // 电量记录：标题 + 24 小时曲线（详情抽屉里可看 7 天 / 清除）
+                BatteryRecordCard(sn = AppStore.batterySn)
             }
             }
             }
-            // 小牛车机：随页面一起滚动（所有状态都显示，不再固定底栏上方）
-            Spacer(Modifier.height(12.dp))
-            WzRow(
-                title = "小牛车机", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
-                icon = Icons.Outlined.ElectricBike, iconTint = Txt,
-                onClick = onOpenNiu, end = { WzPill("调压") },
-            )
                     }
                 }
             }
@@ -591,12 +585,9 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     val reserveDp = (if (pct < 20) 422f else 396f) + (fontScale - 1f).coerceAtLeast(0f) * 120f
     val trackColor = Surface2
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-        // 宽度占卡片内宽 90%（左右留一点），高度优先保证连「小牛车机」行也能露出底栏；
-        // 屏幕太矮时退回「仅保证控制/详情按钮可见」，圆环不无限缩小。
+        // 宽度占卡片内宽 90%（左右留一点）；高度保证控制/详情按钮在首屏（电量记录卡在下方随页面滚动）
         val byWidth = maxWidth.value * 0.90f
-        val fitAll = cfg.screenHeightDp - reserveDp - 78f
-        val fitButtons = cfg.screenHeightDp - reserveDp
-        val heightLimit = if (fitAll >= 220f) fitAll else fitButtons
+        val heightLimit = cfg.screenHeightDp - reserveDp
         val ring = minOf(byWidth, heightLimit.coerceAtLeast(180f), 380f).dp
         val stroke = (ring.value * 0.042f).dp
         // 百分比在圆环内尽量大（0.40 比例），并抵消系统字体缩放，避免 1.3× 字体时数字撑出圆环

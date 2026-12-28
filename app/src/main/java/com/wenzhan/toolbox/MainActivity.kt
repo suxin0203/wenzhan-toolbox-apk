@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppStore.init(applicationContext)
+        com.wenzhan.toolbox.core.battery.BatteryHistory.init(applicationContext)
         RequestLog.init(applicationContext)
         NiuBleLog.init(java.io.File(applicationContext.filesDir, "logs"))
         com.wenzhan.toolbox.core.blebattery.BatteryBleLog.init(java.io.File(applicationContext.filesDir, "ble_logs"))

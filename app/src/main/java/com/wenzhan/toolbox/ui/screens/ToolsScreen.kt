@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ElectricBike
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Schedule
@@ -23,10 +24,10 @@ import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.AccSoft
 
 /**
- * 工具页（原型 scr-tools）：3 个离线工具 + 「更多」里的门锁密码。
+ * 工具页：3 个离线工具 + 小牛调压（硬件入口也收在这里）+「更多」里的门锁密码。
  */
 @Composable
-fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenBase64: () -> Unit, onOpenTimestamp: () -> Unit) {
+fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenBase64: () -> Unit, onOpenTimestamp: () -> Unit, onOpenNiu: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(title = "工具")
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 96.dp)) {
@@ -46,6 +47,12 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenBase64: () -
                 title = "时间戳工具", sub = "秒 / 毫秒 ↔ 日期",
                 icon = Icons.Outlined.Schedule, iconTint = Acc, iconBg = AccSoft,
                 onClick = onOpenTimestamp, end = { WzChevron() },
+            )
+            Spacer(Modifier.height(10.dp))
+            WzRow(
+                title = "小牛调压", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
+                icon = Icons.Outlined.ElectricBike, iconTint = Acc, iconBg = AccSoft,
+                onClick = onOpenNiu, end = { WzChevron() },
             )
             Spacer(Modifier.height(8.dp))
             WzSecTitle("更多")

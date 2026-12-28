@@ -22,7 +22,7 @@ android {
         // 远程升级判定：mock 接口 update.versionCode 填「最新包的打包日期」，大于设备上的就弹升级。
         val d = LocalDate.now()
         versionCode = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
-        versionName = "0.8.3"
+        versionName = "0.9.0"
         // 接口签名密钥（开源脱敏）：真实值放 local.properties(wz.memberSecret/wz.memberAppKey)
         // 或同名环境变量，不随源码分发；未配置时为空串，联网查询功能提示不可用。
         val lp = Properties().apply {
@@ -52,8 +52,17 @@ android {
         compose = true
         buildConfig = true
     }
+    androidResources {
+        // 只保留实际用到的语言资源（App 只有中文，系统库自带的几十种翻译全部裁掉）
+        localeFilters += listOf("zh-rCN", "en")
+    }
     packaging {
         resources.excludes += "META-INF/{AL2.0,LGPL2.1}"
+        // 精简瘦身：去掉依赖库的 LICENSE / .version 等打包元数据（运行时不用）
+        resources.excludes += "META-INF/*.version"
+        resources.excludes += "META-INF/**/LICENSE.txt"
+        resources.excludes += "META-INF/LICENSE*"
+        resources.excludes += "META-INF/version-control-info.textproto"
     }
 }
 

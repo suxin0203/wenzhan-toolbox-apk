@@ -100,6 +100,11 @@ object BatteryRepository {
                     else -> client.parseSnapshot(resp.body)?.let { snap ->
                         client.parseCustomerBatterySign(resp.body)?.let { batterySignCache = sn to it }
                         lastSnapshot = BatteryRepository.Snapshot.from(snap)
+                        // 电量记录：每次成功拿到快照都尝试打点（内部按间隔/状态变化节流，异常不影响刷新）
+                        runCatching {
+                            val a = BatteryFormat.currentANum(snap.current)
+                            BatteryHistory.record(sn, snap.volume, !a.isNaN() && a > 0)
+                        }
                         set(_state.value.copy(loading = false, snapshot = lastSnapshot, error = null))
                     } ?: set(_state.value.copy(loading = false, error = "返回解析失败"))
                 }

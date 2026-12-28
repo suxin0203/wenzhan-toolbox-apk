@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.ElectricBike
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -115,7 +114,7 @@ private fun socColor(soc: Int): Color = when {
 
 /** 蓝牙电显（原型 p-src-ble + scr-ble-adv）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。 */
 @Composable
-fun BleBatteryContent(onOpenNiu: () -> Unit = {}) {
+fun BleBatteryContent() {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
     val prober = remember { GattProbeClient(context) }
@@ -439,12 +438,6 @@ fun BleBatteryContent(onOpenNiu: () -> Unit = {}) {
                 icon = Icons.Outlined.Tune, iconTint = Txt,
                 onClick = { showAdv = true; message = "" },
                 end = { WzChevron() },
-            )
-            Spacer(Modifier.height(8.dp))
-            WzRow(
-                title = "小牛车机", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
-                icon = Icons.Outlined.ElectricBike, iconTint = Txt,
-                onClick = onOpenNiu, end = { WzPill("调压") },
             )
         }
     } else {

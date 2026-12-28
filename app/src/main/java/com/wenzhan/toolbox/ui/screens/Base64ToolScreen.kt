@@ -12,42 +12,35 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wenzhan.toolbox.ui.components.Mono
+import com.wenzhan.toolbox.ui.components.WzAppBar
+import com.wenzhan.toolbox.ui.components.WzBtn
+import com.wenzhan.toolbox.ui.components.WzBtnKind
+import com.wenzhan.toolbox.ui.components.WzCard
+import com.wenzhan.toolbox.ui.components.WzField
+import com.wenzhan.toolbox.ui.components.WzLabel
 import com.wenzhan.toolbox.ui.theme.Acc
-import kotlinx.coroutines.delay
-import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
+import kotlinx.coroutines.delay
 
-/** v0.8.0 工具页新增：Base64 编解码（UTF-8；解码失败给出可读提示）。 */
+/** Base64 编解码（UTF-8；解码失败给出可读提示；兼容 URL-Safe）。 */
 @Composable
 fun Base64ToolScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -55,6 +48,11 @@ fun Base64ToolScreen(onBack: () -> Unit) {
     var output by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf("") } // encode / decode
     var msg by remember { mutableStateOf("") }
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) { delay(2000); copied = false }
+    }
 
     fun encode() {
         output = runCatching {
@@ -95,86 +93,49 @@ fun Base64ToolScreen(onBack: () -> Unit) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("base64", output))
         msg = "已复制到剪贴板"
+        copied = true
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Txt)
-            }
-            Text("Base64 工具", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Txt)
-        }
-        Spacer(Modifier.height(14.dp))
-
-        Text("输入", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = input,
-            onValueChange = {
-                input = it
-                msg = ""
-            },
-            placeholder = { Text("要编码的文本，或要解码的 Base64 内容", fontSize = 13.sp, color = Dim) },
-            minLines = 4,
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, color = Txt, fontFamily = FontFamily.Monospace),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { encode() }, enabled = input.isNotBlank(), modifier = Modifier.weight(1f)) {
-                Text("编码 ▸", fontSize = 14.sp)
-            }
-            OutlinedButton(onClick = { decode() }, enabled = input.isNotBlank(), modifier = Modifier.weight(1f)) {
-                Text("◂ 解码", fontSize = 14.sp, color = Acc)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (mode.isEmpty()) "结果" else "结果（$mode）", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-            Spacer(Modifier.weight(1f))
-            if (output.isNotEmpty()) {
-                // 黑盒实测:复制无反馈,改为 2s 已复制态
-                var copied by remember { mutableStateOf(false) }
-                LaunchedEffect(copied) {
-                    if (copied) {
-                        kotlinx.coroutines.delay(2000)
-                        copied = false
-                    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        WzAppBar(title = "Base64 工具", subtitle = "UTF-8 · 兼容 URL-Safe", onBack = onBack)
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {
+            // ===== 输入卡 =====
+            WzCard {
+                WzLabel("输入")
+                WzField(
+                    value = input,
+                    onValueChange = { input = it; msg = "" },
+                    placeholder = "要编码的文本，或要解码的 Base64 内容",
+                    singleLine = false, mono = true, minHeight = 108.dp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WzBtn("编码", onClick = { encode() }, modifier = Modifier.weight(1f), enabled = input.isNotBlank())
+                    WzBtn("解码", onClick = { decode() }, modifier = Modifier.weight(1f), kind = WzBtnKind.Line, enabled = input.isNotBlank())
+                    WzBtn(if (copied) "✓ 已复制" else "复制", onClick = { copyOut() }, modifier = Modifier.weight(1f), kind = WzBtnKind.Line, enabled = output.isNotEmpty())
                 }
-                TextButton(onClick = {
-                    copyOut()
-                    copied = true
-                }) { Text(if (copied) "✓ 已复制" else "复制", fontSize = 13.sp, color = Acc) }
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(
-            colors = CardDefaults.outlinedCardColors(containerColor = CardBg),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+            Spacer(Modifier.height(10.dp))
+            // ===== 结果卡 =====
+            WzCard {
+                Text(if (mode.isEmpty()) "结果" else "结果（$mode）", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Mut)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    output.ifEmpty { "（点「编码」或「解码」）" },
+                    fontSize = 13.sp, lineHeight = 19.sp,
+                    fontFamily = Mono, color = if (output.isEmpty()) Dim else Txt,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (msg.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(msg, fontSize = 12.sp, color = if (msg.contains("失败")) Warn else Acc)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Text(
-                output.ifEmpty { "编码/解码结果会显示在这里" },
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                color = if (output.isEmpty()) Dim else Txt,
-                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                "编码 / 解码按 UTF-8 处理；解码兼容标准与 URL-Safe 变体，自动忽略换行。",
+                fontSize = 11.5.sp, color = Mut, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
-        if (msg.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(msg, fontSize = 12.5.sp, color = if (msg.contains("失败")) Warn else Acc)
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "说明：编码/解码按 UTF-8 处理；解码兼容标准与 URL-Safe 变体，自动忽略换行。",
-            fontSize = 11.5.sp, color = Dim, lineHeight = 16.sp,
-        )
     }
 }

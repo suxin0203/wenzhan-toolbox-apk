@@ -1,15 +1,15 @@
 package com.wenzhan.toolbox.ui.screens
 
-import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,202 +17,213 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Switch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.ComponentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.BuildConfig
 import com.wenzhan.toolbox.core.update.UpdateManager
+import com.wenzhan.toolbox.data.AppStore
 import com.wenzhan.toolbox.service.BatteryMonitorService
 import com.wenzhan.toolbox.service.CapsuleOverlayService
+import com.wenzhan.toolbox.ui.components.WzAppBar
+import com.wenzhan.toolbox.ui.components.WzBtn
+import com.wenzhan.toolbox.ui.components.WzBtnKind
+import com.wenzhan.toolbox.ui.components.WzCard
+import com.wenzhan.toolbox.ui.components.WzChevron
+import com.wenzhan.toolbox.ui.components.WzDivider
+import com.wenzhan.toolbox.ui.components.WzLink
+import com.wenzhan.toolbox.ui.components.WzPill
+import com.wenzhan.toolbox.ui.components.WzRow
+import com.wenzhan.toolbox.ui.components.WzSecTitle
+import com.wenzhan.toolbox.ui.components.WzSegs
+import com.wenzhan.toolbox.ui.components.WzSheet
+import com.wenzhan.toolbox.ui.components.WzSwitch
+import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.theme.Acc
+import com.wenzhan.toolbox.ui.theme.AccSoft
 import com.wenzhan.toolbox.ui.theme.AppTheme
-import com.wenzhan.toolbox.ui.theme.Txt
-import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
-import com.wenzhan.toolbox.ui.screens.UpdateStateContent
 
+/**
+ * 「我的」（原型 scr-mine）：只放显示与系统 —— 主题、常驻通知、悬浮胶囊、桌面小组件、日志、检查更新、关于。
+ * 没有账户（账户跟着电池走）；日志沉在底部；检查更新走底部抽屉。
+ */
 @Composable
-fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
+fun SettingsScreen(
+    activity: ComponentActivity,
+    onOpenLogs: () -> Unit,
+    onOpenWidget: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+) {
     val context = LocalContext.current
-    var message by remember { mutableStateOf("") }
-
     val monitorOn by BatteryMonitorService.running.collectAsStateWithLifecycle()
-    val updateState by com.wenzhan.toolbox.core.update.UpdateManager.state.collectAsStateWithLifecycle()
     val overlayOn by CapsuleOverlayService.running.collectAsStateWithLifecycle()
+    val updateState by UpdateManager.state.collectAsStateWithLifecycle()
     var capsuleSize by remember { mutableStateOf(AppStore.capsuleSize) }
     var overlayPermissionHint by remember { mutableStateOf(false) }
+    var showUpdateSheet by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 96.dp)) {
-        Text("我的", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
-        Spacer(Modifier.height(16.dp))
+    val themeKeys = listOf("system", "light", "dark")
+    val themeLabels = listOf("系统", "浅色", "深色")
 
-        // v0.7.1 账户卡已迁至「电池详情」页(登录状态跟随电池展示)
-        Spacer(Modifier.height(4.dp))
-        // ===== 外观 =====
-        SectionLabel("外观")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("主题", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.height(8.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (key, label) ->
-                        SegmentedButton(
-                            selected = AppTheme.mode == key,
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        WzAppBar(title = "我的")
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 96.dp).animateContentSize(tween(200))) {
+            // ===== 显示与开关（一张卡内多行）=====
+            WzCard(padding = 0.dp) {
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("主题", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        WzSegs(
+                            items = themeLabels,
+                            selected = themeKeys.indexOf(AppTheme.mode).coerceAtLeast(0),
+                            onSelect = { i -> AppTheme.mode = themeKeys[i]; AppStore.themeMode = themeKeys[i] },
+                            modifier = Modifier.width(172.dp),
+                            small = true,
+                        )
+                    }
+                    WzDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                            Text("按间隔轮询，显示电量 / 温度 / 压差", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        WzSwitch(checked = monitorOn, onChange = { on ->
+                            if (on) BatteryMonitorService.start(context) else BatteryMonitorService.stop(context)
+                        })
+                    }
+                    WzDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("悬浮胶囊", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+                        WzSwitch(checked = overlayOn, onChange = { on ->
+                            if (on && !CapsuleOverlayService.canDraw(context)) {
+                                overlayPermissionHint = true
+                            } else {
+                                overlayPermissionHint = false
+                                if (on) CapsuleOverlayService.start(context) else CapsuleOverlayService.stop(context)
+                            }
+                        })
+                    }
+                    if (overlayPermissionHint) {
+                        WzLink(
+                            "需要「显示悬浮窗」权限，点此去授权 →",
                             onClick = {
-                                AppTheme.mode = key
-                                AppStore.themeMode = key
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (t: Throwable) {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                                }
                             },
-                            shape = SegmentedButtonDefaults.itemShape(index = listOf("system","light","dark").indexOf(key), count = 3),
-                            // v0.7.1 选中态改主题色(原 M3 默认 secondaryContainer 紫色与全局青色不搭)
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = Acc.copy(alpha = 0.15f),
-                                activeContentColor = Acc,
-                            ),
-                            label = { Text(label, fontSize = 13.5.sp) },
-                            modifier = Modifier.weight(1f),
+                            color = Warn,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                    }
+                    if (overlayOn) {
+                        WzDivider()
+                        val sizeKeys = listOf("s", "m", "l")
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("胶囊大小", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                            WzSegs(
+                                items = listOf("小", "标准", "大"),
+                                selected = sizeKeys.indexOf(capsuleSize).coerceAtLeast(1),
+                                onSelect = { i ->
+                                    capsuleSize = sizeKeys[i]
+                                    AppStore.capsuleSize = sizeKeys[i]
+                                    if (CapsuleOverlayService.running.value) CapsuleOverlayService.start(context)
+                                },
+                                modifier = Modifier.width(140.dp),
+                                small = true,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            WzSecTitle("桌面与排查")
+            Spacer(Modifier.height(8.dp))
+            WzRow(
+                title = "桌面小组件", sub = "4×2 · 充电时显示功率 / 电流 / 电压",
+                icon = Icons.Outlined.Widgets, iconTint = Txt,
+                onClick = onOpenWidget,
+                end = { WzPill("预览", tone = WzTone.Mute) },
+            )
+            Spacer(Modifier.height(8.dp))
+            WzRow(
+                title = "日志", sub = "请求 / 蓝牙 / 小牛 · 低频，排查时才用",
+                icon = Icons.Outlined.Article, iconTint = Txt,
+                onClick = onOpenLogs, end = { WzChevron() },
+            )
+
+            Spacer(Modifier.height(14.dp))
+            WzSecTitle("系统")
+            Spacer(Modifier.height(8.dp))
+            WzRow(
+                title = "检查更新", sub = "当前 v${BuildConfig.VERSION_NAME} · GitHub Releases",
+                icon = Icons.Outlined.Download, iconTint = Txt,
+                onClick = { showUpdateSheet = true; if (updateState is UpdateManager.State.Idle) UpdateManager.check() },
+                end = { WzBtn("检查", onClick = { showUpdateSheet = true; UpdateManager.check() }, small = true, kind = WzBtnKind.Line) },
+            )
+            Spacer(Modifier.height(8.dp))
+            WzRow(
+                title = "关于", sub = "版本、作者、GitHub、公众号",
+                icon = Icons.Outlined.Info, iconTint = Txt,
+                onClick = onOpenAbout, end = { WzChevron() },
+            )
+        }
+    }
+
+    if (showUpdateSheet) {
+        WzSheet(onDismiss = { showUpdateSheet = false }, title = "检查更新") {
+            Column(Modifier.fillMaxWidth()) {
+                WzCard(flat = true, tight = true) {
+                    Text("当前 v${BuildConfig.VERSION_NAME} · GitHub Releases", fontSize = 11.5.sp, color = Mut)
+                    if (updateState is UpdateManager.State.Idle || updateState is UpdateManager.State.UpToDate) {
+                        Text(
+                            if (updateState is UpdateManager.State.UpToDate) "✓ 已是最新版本" else "点下方按钮检查更新",
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Acc, modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        // ===== 电池显示（通知 + 悬浮窗合并为一卡）=====
-        SectionLabel("电池显示")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp).animateContentSize(tween(220))) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    }
-                    Switch(checked = monitorOn, onCheckedChange = { on ->
-                        if (on) {
-                            BatteryMonitorService.start(context)
-                            message = "监控已开启"
-                        } else {
-                            BatteryMonitorService.stop(context)
-                            message = "监控已关闭"
-                        }
-                    })
-                }
-                HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Line)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("悬浮胶囊", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    }
-                    Switch(checked = overlayOn, onCheckedChange = { on ->
-                        if (on && !CapsuleOverlayService.canDraw(context)) {
-                            overlayPermissionHint = true
-                        } else {
-                            overlayPermissionHint = false
-                            if (on) CapsuleOverlayService.start(context) else CapsuleOverlayService.stop(context)
-                        }
-                    })
-                }
-                if (overlayOn) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("胶囊大小", color = Mut, fontSize = 13.5.sp)
-                        Row {
-                            listOf("s" to "小", "m" to "标准", "l" to "大").forEach { (key, label) ->
-                                FilterChip(
-                                    selected = capsuleSize == key,
-                                    onClick = {
-                                        capsuleSize = key
-                                        AppStore.capsuleSize = key
-                                        if (CapsuleOverlayService.running.value) CapsuleOverlayService.start(context) // 重启应用档位
-                                    },
-                                    label = { Text(label) },
-                                    modifier = Modifier.padding(start = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                if (overlayPermissionHint) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("需要「显示悬浮窗」权限，点此去授权 →", color = Warn, fontSize = 13.sp, modifier = Modifier.clickable {
-                        try {
-                            context.startActivity(
-                                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                            )
-                        } catch (t: Throwable) {
-                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-                        }
-                    })
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        // ===== 排查工具 =====
-        SectionLabel("排查工具")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(4.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenLogs() }.padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("日志", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("请求 / 蓝牙 / 小牛", color = Mut, fontSize = 12.5.sp)
-                    }
-                    Text("›", color = Mut, fontSize = 16.sp)
-                }
-
-            }
-        }
-
-        if (message.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(message, color = Acc, fontSize = 13.sp)
-        }
-
-        Spacer(Modifier.height(16.dp))
-        // ===== 检查更新（v0.8.x GitHub Releases 内嵌更新）=====
-        SectionLabel("检查更新")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("检查版本更新", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("当前 v" + com.wenzhan.toolbox.BuildConfig.VERSION_NAME + " · GitHub Releases", fontSize = 11.5.sp, color = Mut)
-                    }
-                    val busy = updateState is UpdateManager.State.Checking || updateState is UpdateManager.State.Downloading
-                    TextButton(onClick = { UpdateManager.check() }, enabled = !busy) { Text("检查", fontSize = 13.sp, color = Acc) }
-                }
+                Spacer(Modifier.height(10.dp))
                 if (updateState !is UpdateManager.State.Idle) {
-                    Spacer(Modifier.height(8.dp))
                     UpdateStateContent(
                         state = updateState,
                         onCheck = { UpdateManager.check() },
@@ -220,67 +231,10 @@ fun SettingsScreen(activity: ComponentActivity, onOpenLogs: () -> Unit) {
                         onRetryDownload = { UpdateManager.retryDownload(context) },
                         onInstall = { UpdateManager.install(context) },
                     )
+                } else {
+                    WzBtn("检查更新", onClick = { UpdateManager.check() }, block = true)
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-        // ===== 关于 =====
-        SectionLabel("关于")
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("当前版本", color = Mut, fontSize = 13.5.sp)
-                    Text(com.wenzhan.toolbox.BuildConfig.VERSION_NAME, color = Txt, fontSize = 13.5.sp)
-                }
-                Spacer(Modifier.height(14.dp))
-                // 作者信息
-                Text("作者 suxin0203", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "GitHub",
-                    fontSize = 13.sp,
-                    color = Acc,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/suxin0203"))
-                            )
-                        }
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
-                // 公众号二维码
-                Text("扫码关注公众号", color = Mut, fontSize = 12.5.sp)
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(com.wenzhan.toolbox.R.drawable.about_wechat_qr),
-                    contentDescription = "公众号二维码（点击打开微信）",
-                    modifier = Modifier
-                        .size(168.dp)
-                        .background(Color.White, RoundedCornerShape(12.dp))
-                        .padding(6.dp)
-                        // v0.7.2 点击直接拉起微信主界面(仅启动器意图,无需扫码/权限);未安装则提示
-                        .clickable {
-                            val intent = context.packageManager.getLaunchIntentForPackage("com.tencent.mm")
-                            if (intent != null) {
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(intent)
-                            } else {
-                                android.widget.Toast.makeText(context, "未安装微信", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
     }
-
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text, color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(8.dp))
 }

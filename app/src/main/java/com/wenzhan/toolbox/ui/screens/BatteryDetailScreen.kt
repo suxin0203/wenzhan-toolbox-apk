@@ -1,15 +1,16 @@
 package com.wenzhan.toolbox.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,38 +18,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,218 +48,266 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wenzhan.toolbox.core.battery.BatteryFormat
 import com.wenzhan.toolbox.core.battery.BatteryRepository
 import com.wenzhan.toolbox.data.AppStore
+import com.wenzhan.toolbox.ui.components.InfoDot
+import com.wenzhan.toolbox.ui.components.Mono
+import com.wenzhan.toolbox.ui.components.WzAppBar
+import com.wenzhan.toolbox.ui.components.WzBtn
+import com.wenzhan.toolbox.ui.components.WzBtnKind
+import com.wenzhan.toolbox.ui.components.WzCard
+import com.wenzhan.toolbox.ui.components.WzChip
+import com.wenzhan.toolbox.ui.components.WzDialog
+import com.wenzhan.toolbox.ui.components.WzField
+import com.wenzhan.toolbox.ui.components.WzIconBtn
+import com.wenzhan.toolbox.ui.components.WzPill
+import com.wenzhan.toolbox.ui.components.WzRow
+import com.wenzhan.toolbox.ui.components.WzSecTitle
+import com.wenzhan.toolbox.ui.components.WzSegs
+import com.wenzhan.toolbox.ui.components.WzSwitch
+import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.theme.Acc
-import com.wenzhan.toolbox.ui.theme.Txt
+import com.wenzhan.toolbox.ui.theme.AccSoft
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
-import com.wenzhan.toolbox.ui.theme.Line
 import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.ui.theme.Surface2
+import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.theme.WarnSoft
 import com.wenzhan.toolbox.ui.theme.isDarkTheme
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * 电池详情（原型 scr-cells 概览 + scr-ctrl 控制）：
+ * 概览 = 全部参数 / 单体电压 / 逐串读数 / 上次定位；控制 = MOS 放电 / 充电限流 / 出厂信息 / 鸣笛。
+ */
 @Composable
-fun BatteryDetailScreen(onBack: () -> Unit) {
+fun BatteryDetailScreen(onBack: () -> Unit, initialTab: Int = 0) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
-    // v0.8.2 账户与设置已迁到「智霸账户」页（首页右上角人像进入）；详情页只保留读数与电池控制
     val tokenSet = remember { AppStore.token.isNotEmpty() }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
-            }
-            Text("电池详情", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
+    val diff = snap?.diffMv ?: 0
+    val diffTone = when {
+        diff >= 100 -> WzTone.Bad
+        diff >= 20 -> WzTone.Warn
+        else -> WzTone.Acc
+    }
+    val cellCount = snap?.cells?.size ?: 0
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        WzAppBar(
+            title = "电池详情",
+            subtitle = (if (cellCount > 0) "$cellCount 串" else "电芯数据") + (snap?.typeName?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
+            onBack = onBack,
+            actions = { if (snap != null) WzPill("压差 ${diff}mV", tone = diffTone) },
+        )
+        Box(Modifier.padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 4.dp)) {
+            WzSegs(
+                items = listOf("概览", "控制"), selected = tab, onSelect = { tab = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        DetailTabs(tab) { tab = it }
-        Spacer(Modifier.height(6.dp))
-
-        if (tab == 0) {
-        if (snap == null) {
-            Text("暂无数据 · 先在首页刷新", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
-        }
-
-        if (snap != null) {
-
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("智霸锂电${if (snap.typeName.isNotEmpty()) " · " + snap.typeName else ""}", color = Mut, fontSize = 13.5.sp)
-                    Text(freshnessLabel(snap.reportTime), color = freshnessColor(snap.reportTime), fontSize = 13.5.sp)
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    // 左：关键信息
-                    Column(Modifier.weight(1f)) {
-                        KvRow("编号", AppStore.batterySn.ifBlank { "--" })
-                        KvRow("总电压", BatteryFormat.voltageV(snap.voltage) + " V")
-                        KvRow("上报时间", SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(snap.reportTime)))
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
+            if (tab == 0) {
+                if (snap == null) {
+                    WzCard(tight = true) {
+                        Text("暂无数据 · 先在首页刷新", color = Mut, fontSize = 12.5.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
                     }
-                    Spacer(Modifier.width(14.dp))
-                    // 右：百分比尽可能大（最主要的指标）
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${snap.volume}", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = Txt, lineHeight = 50.sp)
-                        Text("%", fontSize = 20.sp, color = Acc, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp))
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text("全部参数", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ParamCell(Modifier.weight(1f), BatteryFormat.currentA(snap.current), "电流", "A")
-            ParamCell(Modifier.weight(1f), BatteryFormat.voltageV(snap.voltage), "电压", "V")
-            ParamCell(Modifier.weight(1f), BatteryFormat.capacityAh(snap.capacity), "剩余容量", "Ah")
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ParamCell(Modifier.weight(1f), snap.cycle, "累计循环", "次")
-            ParamCell(Modifier.weight(1f), snap.soh, "健康度", "%")
-            ParamCell(Modifier.weight(1f), BatteryFormat.tempC(snap.temp), "电芯温度", "°C")
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text("单体电压 · ${snap.cells.size} 串", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                if (snap.cells.isEmpty()) {
-                    Text("无单体数据", color = Mut, fontSize = 13.5.sp)
                 } else {
-                    val min = snap.cells.min()
-                    val max = snap.cells.max()
-                    Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                        snap.cells.forEach { v ->
-                            val h = 10 + ((v - min).toFloat() / ((max - min).takeIf { it > 0 } ?: 1)) * 62
-                            Box(
-                                Modifier.weight(1f).height(h.dp)
-                                    .background(if (v == min) Warn else Acc, RoundedCornerShape(3.dp))
+                    OverviewContent(snap)
+                }
+            } else {
+                if (tokenSet) {
+                    BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
+                } else {
+                    WzCard(padding = 16.dp) {
+                        Text("登录后可用电池控制", color = Mut, fontSize = 12.5.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewContent(snap: BatteryRepository.Snapshot) {
+    val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
+    val tempColor = when {
+        temp == null -> Txt
+        temp >= 60 -> Bad
+        temp >= 45 -> Warn
+        else -> Acc
+    }
+    // ===== 全部参数 =====
+    WzCard(padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("全部参数", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+            Text(
+                if (snap.reportTime > 0) SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(snap.reportTime)) + " 上报" else freshnessLabel(snap.reportTime),
+                fontSize = 11.5.sp, color = Dim,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCell(Modifier.weight(1f), "电流", BatteryFormat.currentA(snap.current), "A")
+            StatCell(Modifier.weight(1f), "电压", BatteryFormat.voltageV(snap.voltage), "V")
+            StatCell(Modifier.weight(1f), "剩余容量", BatteryFormat.capacityAh(snap.capacity), "Ah")
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCell(Modifier.weight(1f), "累计循环", snap.cycle, "次")
+            StatCell(Modifier.weight(1f), "健康度", snap.soh, "%")
+            StatCell(Modifier.weight(1f), "电芯温度", BatteryFormat.tempC(snap.temp), "°C", tempColor)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+
+    // ===== 单体电压 =====
+    WzCard(padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("单体电压", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+            Text("${snap.cells.size} 串", fontSize = 11.5.sp, color = Dim)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (snap.cells.isEmpty()) {
+            Text("无单体数据", color = Mut, fontSize = 12.5.sp)
+        } else {
+            val min = snap.cells.min()
+            val max = snap.cells.max()
+            val range = (max - min).takeIf { it > 0 } ?: 1
+            Row(
+                Modifier.fillMaxWidth().height(92.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                snap.cells.forEach { v ->
+                    val frac = 0.18f + 0.82f * ((v - min).toFloat() / range)
+                    val low = v == min
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight(frac)
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 1.dp, bottomEnd = 1.dp))
+                            .background(if (low) Warn else Acc.copy(alpha = 0.85f)),
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(com.wenzhan.toolbox.ui.theme.Line2))
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row {
+                    Text("最低 ", fontSize = 11.5.sp, color = Mut)
+                    Text(String.format(Locale.US, "%.3f", min / 1000.0) + "V", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Warn, fontFamily = Mono)
+                }
+                Row {
+                    Text("最高 ", fontSize = 11.5.sp, color = Mut)
+                    Text(String.format(Locale.US, "%.3f", max / 1000.0) + "V", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Acc, fontFamily = Mono)
+                }
+                Row {
+                    Text("压差 ", fontSize = 11.5.sp, color = Mut)
+                    Text("${snap.diffMv}mV", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = Mono)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+
+    // ===== 逐串读数 =====
+    if (snap.cells.isNotEmpty()) {
+        val min = snap.cells.min()
+        val max = snap.cells.max()
+        WzCard(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("逐串读数", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+                Text("按串号从左到右", fontSize = 11.5.sp, color = Dim)
+            }
+            Spacer(Modifier.height(10.dp))
+            snap.cells.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { v ->
+                        val peak = v == max && max != min
+                        val low = v == min && max != min
+                        Box(
+                            Modifier.weight(1f).height(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    when {
+                                        peak -> AccSoft
+                                        low -> WarnSoft
+                                        else -> Surface2
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                String.format(Locale.US, "%.3f", v / 1000.0),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = Mono,
+                                color = when {
+                                    peak -> Acc
+                                    low -> Warn
+                                    else -> Txt
+                                },
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("1", color = Color(0xFF5C6575), fontSize = 11.5.sp)
-                        Text("最低 ${min / 1000.0}V", color = Mut, fontSize = 11.5.sp)
-                        Text("最高 ${max / 1000.0}V", color = Mut, fontSize = 11.5.sp)
-                        Text("${snap.cells.size}", color = Color(0xFF5C6575), fontSize = 11.5.sp)
-                    }
+                    // 补齐空位保持 4 列对齐
+                    repeat(4 - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
-
-        snap.lng?.let { lng ->
-            Spacer(Modifier.height(14.dp))
-            val context = androidx.compose.ui.platform.LocalContext.current
-            var locCopied by remember { mutableStateOf(false) }
-            LaunchedEffect(locCopied) {
-                if (locCopied) { kotlinx.coroutines.delay(2000); locCopied = false }
-            }
-            val coordText = snap.lat?.let { BatteryFormat.coordText(lng, it) }
-                ?: String.format(java.util.Locale.US, "%.6f", lng)
-            OutlinedCard(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
-                    Text("上次定位", color = Mut, fontSize = 12.5.sp)
-                    Spacer(Modifier.height(7.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            coordText,
-                            color = Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        )
-                        Text(
-                            if (locCopied) "✓ 已复制" else "复制",
-                            color = Acc, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clickable {
-                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("location", coordText))
-                                    locCopied = true
-                                }
-                        )
-                    }
-                }
-            }
-        }
-
         Spacer(Modifier.height(10.dp))
-        }
-        }
+    }
 
-        // ===== 控制：MOS 放电 / 充电限流 / 出厂信息 / 鸣笛（v0.8.3 概览 / 控制 分段） =====
-        if (tab == 1) {
-            Spacer(Modifier.height(8.dp))
-            if (tokenSet) {
-                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
-            } else {
-                OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text("登录后可用电池控制", color = Mut, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+    // ===== 上次定位 =====
+    snap.lng?.let { lng ->
+        val context = LocalContext.current
+        var locCopied by remember { mutableStateOf(false) }
+        LaunchedEffect(locCopied) {
+            if (locCopied) { kotlinx.coroutines.delay(2000); locCopied = false }
+        }
+        val coordText = snap.lat?.let { BatteryFormat.coordText(lng, it) }
+            ?: String.format(Locale.US, "%.6f", lng)
+        WzCard(tight = true, padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("上次定位", fontSize = 11.5.sp, color = Mut)
+                    Text(coordText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = Mono, modifier = Modifier.padding(top = 3.dp))
                 }
-            }
-        }
-
-    }
-}
-
-/** v0.8.3 详情页分段：概览（读数）/ 控制（电池控制）。 */
-@Composable
-private fun DetailTabs(tab: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(CardBg, RoundedCornerShape(14.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(0 to "概览", 1 to "控制").forEach { (idx, label) ->
-            val on = tab == idx
-            Box(
-                Modifier.weight(1f).height(34.dp)
-                    .background(if (on) Acc.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(11.dp))
-                    .clickable { onSelect(idx) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) Acc else Mut)
+                WzBtn(
+                    if (locCopied) "✓ 已复制" else "复制",
+                    onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("location", coordText))
+                        locCopied = true
+                    },
+                    small = true, kind = WzBtnKind.Line,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun KvRow(k: String, v: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(k, color = Mut, fontSize = 13.sp)
-        Text(v, color = Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun ParamCell(modifier: Modifier, value: String, label: String, unit: String = "") {
-    OutlinedCard(modifier, colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // v0.8.0 修复:数字与单位改基线对齐(原 Alignment.Bottom 按字形下缘对齐,不同字号看起来高低错位)
-            Row {
-                Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.alignByBaseline())
-                if (unit.isNotEmpty()) Text(unit, fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(start = 2.dp).alignByBaseline())
+private fun StatCell(modifier: Modifier, label: String, value: String, unit: String = "", valueColor: Color = Txt) {
+    Column(modifier) {
+        Text(label, fontSize = 11.5.sp, color = Mut, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Row {
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = valueColor, fontFamily = Mono, modifier = Modifier.alignByBaseline())
+            if (unit.isNotEmpty()) {
+                Text(unit, fontSize = 11.sp, color = valueColor.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp).alignByBaseline())
             }
-            Text(label, fontSize = 11.5.sp, color = Mut)
         }
     }
 }
 
 /**
- * v0.8.0 电池控制卡（云端通道，与小程序当前版本一致，私售/租电通吃）：
- * MOS 放电开关（二次确认+任务轮询）、充电限流（档位+自定义）、鸣笛寻电池（15s 节流）。
+ * 电池控制（原型 scr-ctrl，云端通道，与小程序当前版本一致，私售/租电通吃）：
+ * MOS 放电开关（二次确认+任务轮询）、充电限流（档位+自定义）、电池出厂信息、鸣笛寻电池（15s 节流）。
  */
 @Composable
 private fun BatteryControlCard(mosFromSnapshot: Int?) {
@@ -291,6 +331,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
     var showMos by remember { mutableStateOf(true) }  // 该电池是否支持 MOS 开关(getBatterySpec.showMosSwitch)
     var chargeBusy by remember { mutableStateOf(false) } // 限流设置防重
     var mosMsgOk by remember { mutableStateOf(true) }    // MOS 消息染色(成功 Acc/失败 Warn)
+    var lastAction by remember { mutableStateOf("") }
 
     // 快照刷新同步 MOS 状态（处理中不动，避免轮询期间被覆盖）
     LaunchedEffect(mosFromSnapshot) {
@@ -334,13 +375,12 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
         }
     }
 
-    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            // --- MOS 放电开关（审查 P0-1:showMosSwitch=false 的电池不渲染,与小程序一致） ---
-            if (showMos) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    // ===== MOS 放电开关 =====
+    if (showMos) {
+        WzCard(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("MOS 放电", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text("MOS 放电开关", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
                     Text(
                         when {
                             mosBusy -> "任务处理中…（约 5~30 秒）"
@@ -348,139 +388,132 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                             mosOn == false -> "已关闭，放电限制中"
                             else -> "状态未知，刷新后更新"
                         },
-                        fontSize = 12.sp, color = Mut,
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = when {
+                            mosBusy -> Mut
+                            mosOn == true -> Acc
+                            mosOn == false -> Warn
+                            else -> Mut
+                        },
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                Switch(
+                WzSwitch(
                     checked = mosOn == true,
-                    onCheckedChange = { target -> showMosConfirm = target },
-                    enabled = loggedInCheck() && !mosBusy,
+                    onChange = { target -> if (loggedInCheck() && !mosBusy) showMosConfirm = target },
+                    modifier = Modifier.then(if (!loggedInCheck() || mosBusy) Modifier else Modifier),
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            Text("切换需二次确认；关闭后电池立即停止放电，连接车辆会断电。", fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut)
             if (mosMsg.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Text(mosMsg, fontSize = 12.sp, color = if (mosMsgOk) Acc else Warn)
-            }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Line)
-            Spacer(Modifier.height(12.dp))
-
-            // --- 充电限流 ---
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("充电限流", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                Spacer(Modifier.width(8.dp))
-                Text("当前 ${chargeCur?.let { "${it}A" } ?: "未知"}", fontSize = 12.sp, color = Mut)
-            }
-            if (!specOk) {
-                Spacer(Modifier.height(4.dp))
-                Text("规格获取失败，按默认档位处理", fontSize = 11.5.sp, color = Warn)
+                Text(mosMsg, fontSize = 11.5.sp, color = if (mosMsgOk) Acc else Warn, modifier = Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                gears.forEach { g ->
-                    val capSelected = chargeCur == g
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (capSelected) Acc.copy(alpha = 0.15f) else Color.Transparent)
-                            .border(1.dp, if (capSelected) Acc else Line, RoundedCornerShape(10.dp))
-                            .clickable(enabled = loggedInCheck() && !chargeBusy) {
-                                customText = g.toString()
-                                scope.launch {
-                                    chargeBusy = true
-                                    val r = BatteryRepository.chargeCurrentSet(g, maxCurrent)
-                                    chargeBusy = false
-                                    chargeMsg = r.message
-                                    if (r.ok) chargeCur = g
-                                }
-                            }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "${g}A",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (capSelected) Acc else Mut,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = customText,
-                    onValueChange = { customText = it.filter(Char::isDigit).take(3) },
-                    label = { Text("自定义 1-$maxCurrent A", fontSize = 11.5.sp) },
-                    singleLine = true,
+            Box(Modifier.fillMaxWidth().height(1.dp).background(com.wenzhan.toolbox.ui.theme.Line))
+            Text(
+                if (lastAction.isNotEmpty()) "上次操作 · $lastAction" else "上次操作 · 暂无",
+                fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+
+    // ===== 充电限流 =====
+    WzCard(padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("充电限流", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+            WzPill("当前 ${chargeCur?.let { "${it}A" } ?: "未知"}")
+        }
+        if (!specOk) {
+            Text("规格获取失败，按默认档位处理", fontSize = 11.5.sp, color = Warn, modifier = Modifier.padding(top = 4.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            gears.forEach { g ->
+                val capSelected = chargeCur == g
+                WzChip(
+                    "${g}A", selected = capSelected,
+                    enabled = loggedInCheck() && !chargeBusy,
                     modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(
                     onClick = {
-                        val v = customText.toIntOrNull() ?: return@OutlinedButton
+                        customText = g.toString()
                         scope.launch {
                             chargeBusy = true
-                            val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
+                            val r = BatteryRepository.chargeCurrentSet(g, maxCurrent)
                             chargeBusy = false
                             chargeMsg = r.message
-                            if (r.ok) chargeCur = v
+                            if (r.ok) { chargeCur = g; lastAction = "限流 ${g}A" }
                         }
                     },
-                    enabled = loggedInCheck() && !chargeBusy && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
-                ) { Text("设置", fontSize = 13.sp) }
-            }
-            if (chargeMsg.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Text(chargeMsg, fontSize = 12.sp, color = if (chargeMsg.contains("成功")) Acc else Warn)
-            }
-
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Line)
-            Spacer(Modifier.height(12.dp))
-
-            // --- 电池出厂信息（规格整图，getBatterySpec 同源） ---
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("电池出厂信息", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Text("规格说明", fontSize = 12.sp, color = Mut)
-                }
-                OutlinedButton(
-                    onClick = { showSpecDialog = true },
-                    enabled = specEntries.isNotEmpty(),
-                ) { Text(if (specEntries.isEmpty()) "暂无" else "查看", fontSize = 13.sp) }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Line)
-            Spacer(Modifier.height(12.dp))
-
-            // --- 鸣笛寻电池 ---
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("鸣笛寻电池", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                    Text(
-                        whistleMsg.ifEmpty { "电池鸣响数声，便于近场定位" },
-                        fontSize = 12.sp, color = Mut,
-                    )
-                }
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val r = BatteryRepository.whistle()
-                            whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
-                            if (r.ok) whistleCd = 15
-                        }
-                    },
-                    enabled = loggedInCheck() && whistleCd <= 0,
-                    colors = ButtonDefaults.buttonColors(containerColor = Acc, contentColor = if (isDarkTheme()) Color(0xFF0C1210) else Color.White),
-                ) { Text(if (whistleCd > 0) "${whistleCd}s" else "鸣笛", fontSize = 13.sp) }
+                )
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WzField(
+                value = customText,
+                onValueChange = { customText = it.filter(Char::isDigit).take(3) },
+                placeholder = "自定义 1~$maxCurrent", mono = true, unit = "A",
+                modifier = Modifier.weight(1f),
+            )
+            WzBtn(
+                "设置", kind = WzBtnKind.Line,
+                enabled = loggedInCheck() && !chargeBusy && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
+                onClick = {
+                    val v = customText.toIntOrNull() ?: return@WzBtn
+                    scope.launch {
+                        chargeBusy = true
+                        val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
+                        chargeBusy = false
+                        chargeMsg = r.message
+                        if (r.ok) { chargeCur = v; lastAction = "限流 ${v}A" }
+                    }
+                },
+            )
+        }
+        if (chargeMsg.isNotEmpty()) {
+            Text(chargeMsg, fontSize = 11.5.sp, color = if (chargeMsg.contains("成功")) Acc else Warn, modifier = Modifier.padding(top = 6.dp))
+        }
     }
+    Spacer(Modifier.height(10.dp))
+
+    // ===== 电池出厂信息 =====
+    WzRow(
+        title = "电池出厂信息", sub = "电芯类型 / 串数 / 标称容量 / 保护值",
+        icon = Icons.Outlined.Description, iconTint = Txt,
+        onClick = { if (specEntries.isNotEmpty()) showSpecDialog = true },
+        end = { WzBtn(if (specEntries.isEmpty()) "暂无" else "查看", onClick = { if (specEntries.isNotEmpty()) showSpecDialog = true }, small = true, kind = WzBtnKind.Line, enabled = specEntries.isNotEmpty()) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    // ===== 鸣笛寻电池 =====
+    WzRow(
+        title = "鸣笛寻电池", sub = whistleMsg.ifEmpty { "电池鸣响数声，便于近场定位" },
+        icon = Icons.Outlined.VolumeUp, iconTint = Txt,
+        onClick = {
+            if (loggedInCheck() && whistleCd <= 0) scope.launch {
+                val r = BatteryRepository.whistle()
+                whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
+                if (r.ok) { whistleCd = 15; lastAction = "鸣笛" }
+            }
+        },
+        end = {
+            WzBtn(
+                if (whistleCd > 0) "${whistleCd}s" else "鸣笛",
+                onClick = {
+                    if (loggedInCheck() && whistleCd <= 0) scope.launch {
+                        val r = BatteryRepository.whistle()
+                        whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
+                        if (r.ok) { whistleCd = 15; lastAction = "鸣笛" }
+                    }
+                },
+                small = true, enabled = loggedInCheck() && whistleCd <= 0,
+            )
+        },
+    )
+    Spacer(Modifier.height(12.dp))
+    WzSecTitle("最近反馈", trailing = lastAction.ifEmpty { "暂无操作记录" })
 
     // 出厂参数面板：规格整图浏览（小程序同源 getBatterySpec）
     if (showSpecDialog && specEntries.isNotEmpty()) {
@@ -489,33 +522,26 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
 
     // MOS 二次确认（Q2 决策：防误触断电）
     showMosConfirm?.let { target ->
-        AlertDialog(
-            onDismissRequest = { showMosConfirm = null },
-            title = { Text(if (target) "确认开启 MOS 放电" else "确认关闭 MOS 放电") },
-            text = {
-                Text(
-                    if (target) "开启后电池恢复放电输出。"
-                    else "关闭后电池将立即停止放电，连接的车辆会断电，确认继续？",
-                    fontSize = 13.5.sp, lineHeight = 18.sp,
-                )
+        WzDialog(
+            title = if (target) "确认开启 MOS 放电" else "确认关闭 MOS 放电",
+            body = if (target) "开启后电池恢复放电输出。" else "关闭后电池将立即停止放电，连接的车辆会断电，确认继续？",
+            confirmText = "确认${if (target) "开启" else "关闭"}",
+            onConfirm = {
+                showMosConfirm = null
+                scope.launch {
+                    mosBusy = true
+                    mosMsgOk = true
+                    mosMsg = "任务处理中…"
+                    mosOn = target
+                    val r = BatteryRepository.mosSet(target)
+                    mosBusy = false
+                    mosMsg = r.message
+                    mosMsgOk = r.ok || r.message.contains("任务已提交")
+                    if (r.ok) lastAction = "MOS ${if (target) "开启" else "关闭"}"
+                    if (!r.ok) BatteryRepository.refresh() // 失败时刷新回真实状态
+                }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showMosConfirm = null
-                    scope.launch {
-                        mosBusy = true
-                        mosMsgOk = true
-                        mosMsg = "任务处理中…"
-                        mosOn = target
-                        val r = BatteryRepository.mosSet(target)
-                        mosBusy = false
-                        mosMsg = r.message
-                        mosMsgOk = r.ok || r.message.contains("任务已提交")
-                        if (!r.ok) BatteryRepository.refresh() // 失败时刷新回真实状态
-                    }
-                }) { Text("确认${if (target) "开启" else "关闭"}", color = Bad) }
-            },
-            dismissButton = { TextButton(onClick = { showMosConfirm = null }) { Text("取消") } },
+            onDismiss = { showMosConfirm = null },
         )
     }
 }
@@ -524,7 +550,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
 private fun loggedInCheck(): Boolean =
     AppStore.token.isNotEmpty() && AppStore.batterySn.isNotEmpty()
 
-/** 出厂参数面板：规格整图浏览（亮/暗自动选图 + 多型号切换），小程序电池信息页同源实现。v0.8.0 重绘：全宽圆角卡片，去系统弹窗厚边框。 */
+/** 出厂参数面板（原型 scr-spec）：规格整图浏览（亮/暗自动选图 + 多型号切换），小程序电池信息页同源实现。 */
 @Composable
 private fun SpecImageDialog(entries: List<BatteryRepository.SpecEntry>, onDismiss: () -> Unit) {
     val dark = isDarkTheme()
@@ -548,82 +574,55 @@ private fun SpecImageDialog(entries: List<BatteryRepository.SpecEntry>, onDismis
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        OutlinedCard(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 20.dp)
-                .clip(RoundedCornerShape(20.dp)),
-            colors = CardDefaults.outlinedCardColors(containerColor = CardBg),
-            shape = RoundedCornerShape(20.dp),
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 20.dp)
+                .clip(RoundedCornerShape(22.dp)).background(CardBg),
         ) {
-            Column {
-                // 顶栏:标题 + 关闭
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("电池出厂信息", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("电芯类型 / 串数 / 标称容量 / 保护值", fontSize = 11.5.sp, color = Mut)
-                    }
-                    Text(
-                        "关闭",
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc,
-                        modifier = Modifier.clickable(onClick = onDismiss).padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+            // 顶栏:返回 + 标题 + 关闭
+            Row(
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WzIconBtn(Icons.Filled.KeyboardArrowLeft, onDismiss, contentDescription = "关闭")
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("电池出厂信息", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+                    Text("电芯类型 / 串数 / 标称容量 / 保护值", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Mut)
                 }
-                // 型号切换(多型号才显示)
-                if (entries.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            }
+            // 型号切换(多型号才显示)
+            if (entries.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                WzSegs(
+                    items = entries.mapIndexed { i, e -> e.model.ifBlank { "型号${i + 1}" } },
+                    selected = idx, onSelect = { idx = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), small = true,
+                )
+            }
+            // 规格整图(长图纵向滚动)
+            Box(
+                Modifier.padding(12.dp).fillMaxWidth().heightIn(max = 620.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Acc)
+                        Spacer(Modifier.height(8.dp))
+                        Text("加载规格图…", fontSize = 12.5.sp, color = Mut)
+                    }
+                    bitmap != null -> Column(
+                        Modifier.verticalScroll(rememberScrollState()).clip(RoundedCornerShape(16.dp)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        entries.forEachIndexed { i, e ->
-                            val sel = i == idx
-                            Text(
-                                e.model.ifBlank { "型号${i + 1}" },
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (sel) Acc else Mut,
-                                modifier = Modifier
-                                    .border(1.dp, if (sel) Acc else Line, RoundedCornerShape(8.dp))
-                                    .background(if (sel) Acc.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
-                                    .clickable { idx = i },
-                            )
-                        }
+                        Image(
+                            bitmap = bitmap!!,
+                            contentDescription = "电池出厂规格图",
+                            modifier = Modifier.fillMaxWidth(),
+                            contentScale = ContentScale.FillWidth,
+                        )
                     }
+                    else -> Text(err, fontSize = 12.5.sp, color = Warn, modifier = Modifier.padding(vertical = 30.dp))
                 }
-                // 规格整图(长图纵向滚动)
-                Box(
-                    Modifier
-                        .padding(12.dp)
-                        .fillMaxWidth()
-                        .heightIn(max = 640.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Acc)
-                            Spacer(Modifier.height(8.dp))
-                            Text("加载规格图…", fontSize = 12.5.sp, color = Mut)
-                        }
-                        bitmap != null -> Column(
-                            Modifier.verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Image(
-                                bitmap = bitmap!!,
-                                contentDescription = "电池出厂规格图",
-                                modifier = Modifier.fillMaxWidth(),
-                                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
-                            )
-                        }
-                        else -> Text(err, fontSize = 13.sp, color = Warn, modifier = Modifier.padding(vertical = 30.dp))
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -637,12 +636,4 @@ private fun freshnessLabel(reportTime: Long): String {
         ageMin <= 30 -> "$ageMin 分钟前上报"
         else -> "⚠ $ageMin 分钟未上报"
     }
-}
-
-@Composable
-private fun freshnessColor(reportTime: Long): Color = when {
-    reportTime == 0L -> Mut
-    java.util.concurrent.TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - reportTime) <= 5 -> Acc
-    java.util.concurrent.TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - reportTime) <= 30 -> Warn
-    else -> Bad
 }

@@ -10,9 +10,9 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,16 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -52,12 +43,17 @@ import androidx.compose.ui.unit.sp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.wenzhan.toolbox.core.qr.QrTool
+import com.wenzhan.toolbox.ui.components.WzAppBar
+import com.wenzhan.toolbox.ui.components.WzBtn
+import com.wenzhan.toolbox.ui.components.WzBtnKind
+import com.wenzhan.toolbox.ui.components.WzCard
+import com.wenzhan.toolbox.ui.components.WzField
+import com.wenzhan.toolbox.ui.components.WzLabel
 import com.wenzhan.toolbox.ui.theme.Acc
-import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Bad
-import com.wenzhan.toolbox.ui.theme.CardBg
-import com.wenzhan.toolbox.ui.theme.CardBg2
+import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.ui.theme.Txt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,106 +129,89 @@ fun QrToolScreen(onBack: () -> Unit) {
                 val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                     ?: throw IllegalStateException("创建失败")
                 context.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                kotlinx.coroutines.withContext(Dispatchers.Main) { message = "已保存到相册 Pictures/文栈工具箱" }
+                withContext(Dispatchers.Main) { message = "已保存到相册 Pictures/文栈工具箱" }
             } catch (t: Throwable) {
-                kotlinx.coroutines.withContext(Dispatchers.Main) { message = "保存失败：${t.message}" }
+                withContext(Dispatchers.Main) { message = "保存失败：${t.message}" }
             }
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Txt)
-            }
-            Text("二维码工具", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Txt)
-        }
-        Spacer(Modifier.height(10.dp))
-
-        // 生成
-        Text("生成二维码", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                OutlinedTextField(
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        WzAppBar(
+            title = "二维码工具", subtitle = "文本生成 · 扫码识别 · 图片解析", onBack = onBack,
+            actions = { WzBtn("保存", onClick = { qr?.let { saveToGallery(it) } }, small = true, kind = WzBtnKind.Line, enabled = qr != null) },
+        )
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {
+            // ===== 文本内容 =====
+            WzCard {
+                WzLabel("文本内容")
+                WzField(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("输入文本 / 网址 / 密码") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
+                    placeholder = "输入文本 / 网址 / 密码",
+                    singleLine = false, minHeight = 64.dp,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { generate() }, modifier = Modifier.weight(1f)) { Text("生成二维码") }
-                    OutlinedButton(
-                        onClick = { qr?.let { saveToGallery(it) } },
-                        enabled = qr != null,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("保存到相册") }
-                }
+                WzBtn("生成二维码", onClick = { generate() }, block = true)
                 if (qrError.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(qrError, color = Bad, fontSize = 13.sp)
-                }
-                qr?.let { bmp ->
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedCard(colors = CardDefaults.cardColors(containerColor = UiColor.White), shape = RoundedCornerShape(16.dp)) {
-                        Image(
-                            bmp.asImageBitmap(),
-                            contentDescription = "二维码",
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
+                    Text(qrError, color = Bad, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        // 扫码 / 图片识别
-        Text("识别二维码", color = Mut, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        scanLauncher.launch(
-                            ScanOptions().apply {
-                                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                setPrompt("对准二维码")
-                                setBeepEnabled(false)
-                                setOrientationLocked(true)
-                                setCaptureActivity(com.wenzhan.toolbox.core.qr.PortraitCaptureActivity::class.java)
-                            }
-                        )
-                    }, modifier = Modifier.weight(1f)) { Text("扫码识别") }
-                    OutlinedButton(
-                        onClick = {
-                            pickImage.launch("image/*")
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("图片识别") }
-                }
-                scanResult?.let { result ->
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("识别结果", color = Mut, fontSize = 12.5.sp)
-                                Text("复制", color = Acc, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clickable { copyText(result) })
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(result, fontSize = 13.sp, color = Txt, lineHeight = 19.sp)
+            Spacer(Modifier.height(10.dp))
+            // ===== 二维码预览 =====
+            WzCard(padding = 14.dp) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val bmp = qr
+                    if (bmp != null) {
+                        Box(
+                            Modifier.size(196.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.White).padding(8.dp),
+                        ) {
+                            Image(bmp.asImageBitmap(), contentDescription = "二维码", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         }
+                        Text("白底二维码 · 长按可保存", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 8.dp))
+                    } else {
+                        Box(
+                            Modifier.size(196.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color(0xFFF4F6F9)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("输入内容后点「生成二维码」", fontSize = 11.5.sp, color = Dim) }
                     }
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            // ===== 识别入口 =====
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WzBtn("扫码识别", onClick = {
+                    scanLauncher.launch(
+                        ScanOptions().apply {
+                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            setPrompt("对准二维码")
+                            setBeepEnabled(false)
+                            setOrientationLocked(true)
+                            setCaptureActivity(com.wenzhan.toolbox.core.qr.PortraitCaptureActivity::class.java)
+                        }
+                    )
+                }, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
+                WzBtn("图片识别", onClick = { pickImage.launch("image/*") }, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
+            }
+            Spacer(Modifier.height(10.dp))
+            // ===== 识别结果 =====
+            WzCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("识别结果", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Mut, modifier = Modifier.weight(1f))
+                    if (scanResult != null) {
+                        WzBtn("复制", onClick = { copyText(scanResult.orEmpty()) }, small = true, kind = WzBtnKind.Line)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    scanResult ?: "识别结果会显示在这里",
+                    fontSize = 13.sp, lineHeight = 19.sp, color = if (scanResult != null) Txt else Dim,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (message.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(message, color = Acc, fontSize = 13.sp)
+                    Text(message, fontSize = 12.sp, color = Acc, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
     }
 }

@@ -40,7 +40,6 @@ import com.wenzhan.toolbox.ui.glass.LiquidBottomTab
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTabs
 import com.wenzhan.toolbox.ui.icons.RoundedBattery
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
-import com.wenzhan.toolbox.ui.screens.ToolsMoreScreen
 import com.wenzhan.toolbox.ui.screens.HomeScreen
 import com.wenzhan.toolbox.ui.screens.LockScreen
 import com.wenzhan.toolbox.ui.screens.LogsScreen
@@ -49,7 +48,9 @@ import com.wenzhan.toolbox.ui.screens.Base64ToolScreen
 import com.wenzhan.toolbox.ui.screens.QrToolScreen
 import com.wenzhan.toolbox.ui.screens.TimestampToolScreen
 import com.wenzhan.toolbox.ui.screens.SettingsScreen
+import com.wenzhan.toolbox.ui.screens.AboutScreen
 import com.wenzhan.toolbox.ui.screens.AccountScreen
+import com.wenzhan.toolbox.ui.screens.LoginScreen
 import com.wenzhan.toolbox.ui.screens.WidgetScreen
 import com.wenzhan.toolbox.ui.screens.ToolsScreen
 
@@ -103,19 +104,33 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
                 else fadeOut(tween(240)) + slideOutHorizontally(tween(280)) { it / 5 }
             },
         ) {
-            composable("home") { HomeScreen(onOpenDetail = { nav.navigate("batteryDetail") }, onOpenAccount = { nav.navigate("account") }, onOpenNiu = { nav.navigate("niu") }, onOpenWidget = { nav.navigate("widget") }) }
-            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("moreTools") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
-            composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }) }
-            composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
+            composable("home") {
+                HomeScreen(
+                    onOpenDetail = { nav.navigate("batteryDetail?tab=0") },
+                    onOpenControl = { nav.navigate("batteryDetail?tab=1") },
+                    onOpenAccount = { nav.navigate("account") },
+                    onOpenNiu = { nav.navigate("niu") },
+                    onOpenWidget = { nav.navigate("widget") },
+                    onOpenLogin = { token -> nav.navigate(if (token) "login?token=1" else "login") },
+                )
+            }
+            composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
+            composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }, onOpenWidget = { nav.navigate("widget") }, onOpenAbout = { nav.navigate("about") }) }
+            composable("batteryDetail?tab={tab}", arguments = listOf(androidx.navigation.navArgument("tab") { defaultValue = "0" })) { entry ->
+                BatteryDetailScreen(onBack = { nav.popBackStack() }, initialTab = entry.arguments?.getString("tab")?.toIntOrNull() ?: 0)
+            }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
             composable("base64") { Base64ToolScreen(onBack = { nav.popBackStack() }) }
             composable("timestamp") { TimestampToolScreen(onBack = { nav.popBackStack() }) }
             composable("niu") { NiuVoltScreen(onBack = { nav.popBackStack() }) }
-            composable("moreTools") { ToolsMoreScreen(onBack = { nav.popBackStack() }, onOpenLock = { nav.navigate("lock") }) }
             composable("logs") { LogsScreen(onBack = { nav.popBackStack() }) }
-            composable("account") { AccountScreen(onBack = { nav.popBackStack() }) }
+            composable("account") { AccountScreen(onBack = { nav.popBackStack() }, onOpenLogin = { token -> nav.navigate(if (token) "login?token=1" else "login") }) }
+            composable("login?token={token}", arguments = listOf(androidx.navigation.navArgument("token") { defaultValue = "0" })) { entry ->
+                LoginScreen(onBack = { nav.popBackStack() }, onLoggedIn = { nav.popBackStack() }, startToken = entry.arguments?.getString("token") == "1")
+            }
             composable("widget") { WidgetScreen(onBack = { nav.popBackStack() }) }
+            composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
         }
 
         if (isTab) {

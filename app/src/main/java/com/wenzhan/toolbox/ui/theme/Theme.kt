@@ -27,20 +27,28 @@ fun isDarkTheme(): Boolean = when (AppTheme.mode) {
 }
 
 /**
- * 全局语义色：深浅两套。全局仅 Acc 一个强调色（电量/开关/进度/主操作）。
- * 页面统一引用这些常量（名字与旧版一致，业务代码零改动）。
+ * 全局语义色：深浅两套，取值与《重构原型》app.css 的 token 一一对应。
+ * 页面统一引用这些常量（旧名字保留，业务代码零改动）。
  */
-val Bg: Color @Composable get() = if (isDarkTheme()) Color(0xFF0B0E14) else Color(0xFFF7F8FA)
+val Bg: Color @Composable get() = if (isDarkTheme()) Color(0xFF0B0E14) else Color(0xFFF4F6F9)
 val CardBg: Color @Composable get() = if (isDarkTheme()) Color(0xFF12161F) else Color(0xFFFFFFFF)
-val CardBg2: Color @Composable get() = if (isDarkTheme()) Color(0xFF171C27) else Color(0xFFF0F2F5)
-val Line: Color @Composable get() = if (isDarkTheme()) Color(0x14FFFFFF) else Color(0xFFE2E5EA)
-val Txt: Color @Composable get() = if (isDarkTheme()) Color(0xFFEEF2F7) else Color(0xFF1A1D24)
-val Mut: Color @Composable get() = if (isDarkTheme()) Color(0xFF8B94A6) else Color(0xFF5C6575)
-val Dim: Color @Composable get() = if (isDarkTheme()) Color(0xFF5C6575) else Color(0xFF9AA1AD)
-val Acc: Color @Composable get() = if (isDarkTheme()) Color(0xFF35D9B8) else Color(0xFF0E8F7A)
+val CardBg2: Color @Composable get() = if (isDarkTheme()) Color(0xFF171C27) else Color(0xFFEDF1F6)
+val Surface2: Color @Composable get() = CardBg2
+val Surface3: Color @Composable get() = if (isDarkTheme()) Color(0xFF232B3A) else Color(0xFFDDE4EE)
+val Line: Color @Composable get() = if (isDarkTheme()) Color(0x12FFFFFF) else Color(0x12101828)
+val Line2: Color @Composable get() = if (isDarkTheme()) Color(0x24FFFFFF) else Color(0x24101828)
+val Txt: Color @Composable get() = if (isDarkTheme()) Color(0xFFEEF2F7) else Color(0xFF111827)
+val Mut: Color @Composable get() = if (isDarkTheme()) Color(0xFF8B94A6) else Color(0xFF5F6B7D)
+val Dim: Color @Composable get() = if (isDarkTheme()) Color(0xFF7C8698) else Color(0xFF6E7787)
+val Acc: Color @Composable get() = if (isDarkTheme()) Color(0xFF35D9B8) else Color(0xFF0B7A68)
 val AccDeep: Color @Composable get() = if (isDarkTheme()) Color(0xFF0E8F7A) else Color(0xFF0A6B5B)
+val AccInk: Color @Composable get() = if (isDarkTheme()) Color(0xFF06231D) else Color(0xFFFFFFFF)
+val AccSoft: Color @Composable get() = if (isDarkTheme()) Color(0x1F35D9B8) else Color(0x1A0E8F7A)
 val Warn: Color @Composable get() = if (isDarkTheme()) Color(0xFFF0B04D) else Color(0xFFB26A00)
+val WarnSoft: Color @Composable get() = if (isDarkTheme()) Color(0x24F0B04D) else Color(0x1FB26A00)
 val Bad: Color @Composable get() = if (isDarkTheme()) Color(0xFFF0726D) else Color(0xFFC0392F)
+val BadSoft: Color @Composable get() = if (isDarkTheme()) Color(0x24F0726D) else Color(0x1AC0392F)
+val Num: Color @Composable get() = if (isDarkTheme()) Color(0xFFF5C34D) else Color(0xFFA86E00)
 
 @Composable
 fun ToolboxTheme(content: @Composable () -> Unit) {

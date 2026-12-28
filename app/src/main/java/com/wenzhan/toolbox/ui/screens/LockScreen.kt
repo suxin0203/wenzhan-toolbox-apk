@@ -83,6 +83,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
     var history by remember { mutableStateOf(AppStore.lockHistory) }
     var message by remember { mutableStateOf("") }
     var seqOpen by remember { mutableStateOf(false) }
+    val biometryReady = com.wenzhan.toolbox.core.lock.BiometricGate.canAuth(context)
 
     // 剪贴板 60 秒自动清除倒计时
     LaunchedEffect(copiedLeft) {
@@ -147,7 +148,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                                 message = "请先设置管理员密码"
                                 return@WzBtn
                             }
-                            authenticate(activity) {
+                            authenticate(activity, onError = { message = it }) {
                                 try {
                                     generate(managerPwd, idx, context) { pwd, idxAfter ->
                                         shownPwd = pwd
@@ -163,7 +164,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                         },
                     )
                     Spacer(Modifier.height(7.dp))
-                    Text("生成前先过系统生物识别", fontSize = 11.5.sp, color = Dim)
+                    Text(if (biometryReady) "生成前需指纹或锁屏验证" else "点按钮生成并复制", fontSize = 11.5.sp, color = Dim)
                     if (message.isNotEmpty()) {
                         Text(message, color = Bad, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -292,7 +293,7 @@ private fun generate(managerPwd: String, nextIndex: Int, context: Context, onDon
     onDone(result.password, (nextIndex + 1) % 100)
 }
 
-private fun authenticate(context: Context, onSuccess: () -> Unit) {
+private fun authenticate(context: Context, onError: (String) -> Unit = {}, onSuccess: () -> Unit) {
     if (!com.wenzhan.toolbox.core.lock.BiometricGate.canAuth(context)) {
         onSuccess()
         return
@@ -302,8 +303,9 @@ private fun authenticate(context: Context, onSuccess: () -> Unit) {
         context, executor,
         title = "门锁密码",
         subtitle = "验证后生成并复制临时密码",
-    ) { success ->
+    ) { success, reason ->
         if (success) onSuccess()
-        // 取消/失败：不生成，用户可再点
+        else if (reason != null) onError(reason)
+        // 取消：不生成、不打扰，用户可再点
     }
 }

@@ -75,7 +75,7 @@ fun AccountScreen(onBack: () -> Unit, onOpenLogin: (Boolean) -> Unit = {}) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(
-            title = "智霸账户", subtitle = "仅智霸联网查询需要登录", onBack = onBack,
+            title = "智霸账户", onBack = onBack,
             actions = { WzPill(if (tokenValid) "已登录" else "未登录", tone = if (tokenValid) WzTone.Acc else WzTone.Mute) },
         )
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {

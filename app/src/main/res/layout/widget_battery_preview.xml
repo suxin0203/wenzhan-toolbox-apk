@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 智霸锂电小组件选择器静态预览（250×110dp / 4×2），使用固定 dp 字号避免随系统字体缩放被裁剪 -->
+<!-- 静态预览（系统小组件选择器）：全部居中，百分比为主体；充电时百分比下方追加一行状态；底部常显 温度/压差/电压 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg">
@@ -8,32 +9,40 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="14dp"
-        android:paddingTop="9dp"
-        android:paddingBottom="9dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="24dp"
+            android:layout_height="22dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <FrameLayout
+                android:layout_width="22dp"
+                android:layout_height="22dp" />
+
             <TextView
+                android:id="@+id/widget_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="智霸锂电"
                 android:textColor="#8B94A6"
-                android:textSize="11dp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:id="@+id/widget_refresh"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:background="@drawable/widget_refresh_bg"
                 android:contentDescription="刷新电量"
                 android:padding="5dp"
@@ -43,19 +52,19 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="1dp"
             android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:gravity="center"
+            android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="bottom"
+                android:baselineAligned="true"
+                android:gravity="center"
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/widget_soc"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
@@ -63,81 +72,56 @@
                     android:maxLines="1"
                     android:text="79"
                     android:textColor="#35D9B8"
-                    android:textSize="36dp"
+                    android:textSize="44dp"
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/widget_soc_unit"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="1dp"
-                    android:layout_marginBottom="5dp"
+                    android:layout_marginStart="2dp"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="%"
                     android:textColor="#35D9B8"
-                    android:textSize="14dp"
+                    android:textSize="15dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/widget_charge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="end"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="充电中"
-                    android:textColor="#35D9B8"
-                    android:textSize="12dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:fontFamily="monospace"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="336 W"
-                    android:textColor="#EEF2F7"
-                    android:textSize="18dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:fontFamily="monospace"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="4.2 A"
-                    android:textColor="#8B94A6"
-                    android:textSize="10dp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="充电中 · 336W · 4.2A"
+                android:textColor="#35D9B8"
+                android:textSize="10.5dp"
+                android:textStyle="bold"
+                android:visibility="visible" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/widget_metrics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:gravity="center_horizontal"
+            android:orientation="horizontal"
+            android:visibility="visible">
 
             <TextView
+                android:id="@+id/widget_temp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="28°C"
-                android:textColor="#EEF2F7"
-                android:textSize="10dp"
+                android:textColor="#35D9B8"
+                android:textSize="10.5dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -147,16 +131,17 @@
                 android:maxLines="1"
                 android:text=" · "
                 android:textColor="#5C6575"
-                android:textSize="10dp" />
+                android:textSize="10.5dp" />
 
             <TextView
+                android:id="@+id/widget_diff"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="压差 12mV"
-                android:textColor="#EEF2F7"
-                android:textSize="10dp"
+                android:textColor="#F0B04D"
+                android:textSize="10.5dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -166,16 +151,17 @@
                 android:maxLines="1"
                 android:text=" · "
                 android:textColor="#5C6575"
-                android:textSize="10dp" />
+                android:textSize="10.5dp" />
 
             <TextView
+                android:id="@+id/widget_voltage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="80V"
                 android:textColor="#EEF2F7"
-                android:textSize="10dp"
+                android:textSize="10.5dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,9 +56,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
@@ -89,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -117,6 +117,7 @@ import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
 import com.wenzhan.toolbox.ui.theme.isDarkTheme
+import com.wenzhan.toolbox.ui.theme.tempColorFor
 import java.util.concurrent.TimeUnit
 
 // 会话级已弹公告 id：进程存活期间保持（切 tab 重建 composition 不丢失），冷启动重置
@@ -265,7 +266,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                             Spacer(Modifier.height(10.dp))
                             Text("登录电池账户", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt)
                             Spacer(Modifier.height(10.dp))
-                            WzWarnBox("仅支持「智霸锂电」联网电池，其他品牌查询不到数据")
+                            WzWarnBox("仅支持智霸锂电联网电池")
                             Spacer(Modifier.height(12.dp))
                             WzBtn("短信登录 / Token 登录", onClick = { onOpenLogin(false) }, block = true)
                         }
@@ -281,7 +282,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                         Spacer(Modifier.height(10.dp))
                         Text("填写电池编号", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Txt)
                         Spacer(Modifier.height(10.dp))
-                        WzWarnBox("仅支持「智霸锂电」联网电池，其他品牌查询不到数据")
+                        WzWarnBox("仅支持智霸锂电联网电池")
                         Spacer(Modifier.height(12.dp))
                         var snInput by remember { mutableStateOf(if (AppStore.batterySn.length == SN_LENGTH) AppStore.batterySn else "") }
                         WzLabel("电池编号（14 位）")
@@ -308,10 +309,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
 
             WzCard(padding = 14.dp) {
                 Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        FreshnessChip(snap)
-                        Text("72V · 20 串", color = Mut, fontSize = 11.5.sp, fontFamily = Mono)
-                    }
+                    FreshnessChip(snap)
                     if (snap == null) {
                         // 首次无数据：骨架占位
                         Column(Modifier.padding(top = 14.dp)) {
@@ -460,26 +458,30 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = !updateForced,
                 dismissOnClickOutside = !updateForced,
+                usePlatformDefaultWidth = false,
             ),
         ) {
-            WzCard(padding = 16.dp) {
-                Text(
-                    when {
-                        updateForced -> if (av != null) "必须更新 v${av.versionName}" else "必须更新 · 更新进行中"
-                        av != null -> "发现新版本 v${av.versionName}"
-                        else -> "更新进行中"
-                    },
-                    fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Txt,
-                )
-                Spacer(Modifier.height(10.dp))
-                UpdateStateContent(
-                    state = updateState,
-                    onCheck = { com.wenzhan.toolbox.core.update.UpdateManager.check() },
-                    onDownload = { com.wenzhan.toolbox.core.update.UpdateManager.download(ctxForUpdate) },
-                    onRetryDownload = { com.wenzhan.toolbox.core.update.UpdateManager.retryDownload(ctxForUpdate) },
-                    onInstall = { com.wenzhan.toolbox.core.update.UpdateManager.install(ctxForUpdate) },
-                    onDismiss = { dismissUpdateDialog() },
-                )
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                WzCard(modifier = Modifier.widthIn(max = 420.dp), padding = 16.dp) {
+                    Text(
+                        when {
+                            updateForced -> if (av != null) "必须更新 v${av.versionName}" else "必须更新 · 更新进行中"
+                            av != null -> "发现新版本 v${av.versionName}"
+                            else -> "更新进行中"
+                        },
+                        fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Txt,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    UpdateStateContent(
+                        state = updateState,
+                        onCheck = { com.wenzhan.toolbox.core.update.UpdateManager.check() },
+                        onDownload = { com.wenzhan.toolbox.core.update.UpdateManager.download(ctxForUpdate) },
+                        onRetryDownload = { com.wenzhan.toolbox.core.update.UpdateManager.retryDownload(ctxForUpdate) },
+                        onInstall = { com.wenzhan.toolbox.core.update.UpdateManager.install(ctxForUpdate) },
+                        onDismiss = { dismissUpdateDialog() },
+                        showTitle = av == null,
+                    )
+                }
             }
         }
     }
@@ -563,7 +565,10 @@ private fun FreshnessChip(snap: BatteryRepository.Snapshot?) {
     }
 }
 
-/** 静置 / 低电量视图（原型 idle / low 卡）：大圆环 + 大百分比为主体，下方三格 温度 / 压差 / 电压 居中。 */
+/**
+ * 静置 / 低电量视图：大圆环 + 大百分比为主体（直径按屏宽自适应放大，仍保证一屏不滚动），
+ * 下方三格 电芯温度 / 单体压差 / 总电压 居中，数值与单位按基线对齐。
+ */
 @Composable
 private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     val pct = snap.volume
@@ -572,50 +577,62 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
         pct <= 30 -> Warn
         else -> Acc
     }
-    val trackColor = Surface2
-    Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val stroke = 9.dp.toPx()
-                val inset = stroke / 2f
-                val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-                drawArc(
-                    color = trackColor, startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset), size = arcSize,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
-                )
-                drawArc(
-                    color = fc.copy(alpha = 0.5f), startAngle = -90f, sweepAngle = 360f * pct.coerceIn(0, 100) / 100f, useCenter = false,
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset), size = arcSize,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("$pct", fontSize = 80.sp, lineHeight = 80.sp, fontWeight = FontWeight.Bold, color = Num, fontFamily = Mono)
-                Text("%", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Num.copy(alpha = 0.75f), modifier = Modifier.padding(start = 4.dp, bottom = 16.dp))
-            }
-        }
-    }
-    Spacer(Modifier.height(4.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        if (pct < 20) WzPill("低电量 · 建议先充电", tone = WzTone.Warn) else WzPill("静置中")
-    }
-    Spacer(Modifier.height(12.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-    Spacer(Modifier.height(12.dp))
     val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
-    val tempColor = when {
-        temp == null -> Txt
-        temp >= 60 -> Bad
-        temp >= 45 -> Warn
-        else -> Acc
-    }
+    val tempColor = tempColorFor(temp)
     val diff = snap.diffMv
     val diffColor = when {
         diff >= 100 -> Bad
         diff >= 20 -> Warn
         else -> Acc
     }
+    val cfg = LocalConfiguration.current
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    // 预留高度：顶栏 + 来源分段 + 卡片（新鲜度行 / 三格 / 内边距）+ 底栏留白；低电量多一行药丸
+    val reserveDp = (if (pct < 20) 412f else 386f) + (fontScale - 1f).coerceAtLeast(0f) * 120f
+    val trackColor = Surface2
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        val ring = minOf(maxWidth.value, (cfg.screenHeightDp - reserveDp).coerceAtLeast(180f), 400f).dp
+        val stroke = (ring.value * 0.042f).dp
+        // 百分比按圆环直径比例缩放，并抵消系统字体缩放，避免 1.3× 字体时数字撑出圆环
+        val numSp = ring.value * 0.34f / fontScale
+        val unitSp = numSp * 0.28f
+        Box(Modifier.size(ring), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val sw = stroke.toPx()
+                val inset = sw / 2f
+                val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
+                drawArc(
+                    color = trackColor, startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset), size = arcSize,
+                    style = Stroke(sw),
+                )
+                drawArc(
+                    color = fc.copy(alpha = 0.5f), startAngle = -90f, sweepAngle = 360f * pct.coerceIn(0, 100) / 100f, useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset), size = arcSize,
+                    style = Stroke(sw, cap = StrokeCap.Round),
+                )
+            }
+            Row {
+                Text(
+                    "$pct", fontSize = numSp.sp, lineHeight = numSp.sp, fontWeight = FontWeight.Bold, color = Num,
+                    fontFamily = Mono, modifier = Modifier.alignByBaseline(),
+                )
+                Text(
+                    "%", fontSize = unitSp.sp, fontWeight = FontWeight.Bold, color = Num.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(start = 4.dp).alignByBaseline(),
+                )
+            }
+        }
+    }
+    if (pct < 20) {
+        Spacer(Modifier.height(2.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            WzPill("低电量 · 建议先充电", tone = WzTone.Warn)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+    Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth()) {
         IdleStat("电芯温度", BatteryFormat.tempC(snap.temp), "°C", tempColor, Modifier.weight(1f))
         IdleStat("单体压差", "$diff", "mV", diffColor, Modifier.weight(1f))
@@ -623,72 +640,21 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     }
 }
 
-/** 静置卡三格之一：标签与数值均居中（单位小号跟在数字后） */
+/** 静置卡三格之一：标签与数值居中，数值与单位按基线对齐（三格单位同一水平线） */
 @Composable
 private fun IdleStat(label: String, value: String, unit: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 11.sp, color = Mut, maxLines = 1)
         Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = color, fontFamily = Mono)
-            Text(unit, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.65f), modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-        }
-    }
-}
-
-@Composable
-private fun Pill(text: String, color: Color, filled: Boolean = true) {
-    Text(
-        text,
-        color = color,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .background(if (filled) color.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 3.dp)
-    )
-}
-
-@Composable
-private fun StatusLine(snap: BatteryRepository.Snapshot) {
-    val pct = snap.volume
-    val currentA = BatteryFormat.currentANum(snap.current)
-    val charging = !currentA.isNaN() && currentA > 0
-    val (main, sub, color) = when {
-        pct < 20 -> Triple("低电量 · 建议先充电", "约可骑 ${(pct * 71) / 100} km", Warn)
-        charging -> {
-            // 充电信息：电流(官方换算) + 功率(电压×电流推导,chargePower 原始单位未确认不直接用)
-            val volt = BatteryFormat.voltageV(snap.voltage).toDoubleOrNull()
-            val watts = if (volt != null) (volt * currentA).toInt() else null
-            Triple(
-                "充电中" + if (watts != null) " · ${currentA}A · 约${watts}W" else " · ${currentA}A",
-                "预计 ${snap.estimateFull} 分钟充满",
-                Acc
+        Row {
+            Text(
+                value, fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = color,
+                fontFamily = Mono, modifier = Modifier.alignByBaseline(),
             )
-        }
-        else -> Triple("静置中", "", Acc)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.height(7.dp).width(7.dp).background(color, CircleShape))
-        Text("  $main", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-        if (sub.isNotEmpty()) Text("   $sub", fontSize = 12.5.sp, color = Mut)
-    }
-}
-
-@Composable
-private fun KeyCard(modifier: Modifier, value: Double?, decimals: Int, unit: String, label: String, stateColor: Color?) {
-    OutlinedCard(modifier, colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // v0.8.0 修复:数字与单位基线对齐(原 Bottom+手工偏移,不同字号看着飘)
-            Row {
-                if (value == null) {
-                    Text("--", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dim, modifier = Modifier.alignByBaseline())
-                } else {
-                    AnimatedNumText(value, decimals, 20.sp, FontWeight.Bold, stateColor ?: Txt, modifier = Modifier.alignByBaseline())
-                }
-                Text(unit, fontSize = 12.5.sp, color = Mut, modifier = Modifier.padding(start = 3.dp).alignByBaseline())
-            }
-            Text(label, fontSize = 12.sp, color = Mut)
+            Text(
+                unit, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.7f),
+                modifier = Modifier.padding(start = 2.dp).alignByBaseline(),
+            )
         }
     }
 }
@@ -769,38 +735,35 @@ private fun ChargeFocusCard(snap: BatteryRepository.Snapshot) {
     SegmentBattery(pct, fc)
     Spacer(Modifier.height(12.dp))
 
-    // 状态行两列锁死不换行：左药丸（文案短、自适应宽）、右时间块（右对齐、单行）
+    // 状态行：左药丸是唯一状态文案；右预计充满时间（已充满时只留药丸 + 一句提示，不重复「已充满」）
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ChargePhasePill(phase)
-        Column(horizontalAlignment = Alignment.End) {
-            Row {
-                val hasClock = clock != null || phase == 2
-                Text("预计 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
-                Text(
-                    when {
-                        phase == 2 -> "已充满"
-                        clock != null -> clock
-                        else -> "--:--"
-                    },
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (hasClock) Txt else Dim,
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                if (phase != 2) Text(" 充满", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+        if (phase == 2) {
+            Text("拔掉充电器", fontSize = 13.sp, color = Mut, maxLines = 1)
+        } else {
+            Column(horizontalAlignment = Alignment.End) {
+                Row {
+                    Text("预计 ", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                    Text(
+                        clock ?: "--:--",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (clock != null) Txt else Dim,
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                    Text(" 充满", fontSize = 13.sp, color = Mut, modifier = Modifier.alignByBaseline())
+                }
+                val sub = when {
+                    phase == 1 -> if (remain != null) "涓流充电 · 还需 $remain" else "涓流充电"
+                    else -> if (remain != null && clock != null) "还需 $remain" else ""
+                }
+                if (sub.isNotEmpty()) Text(sub, fontSize = 13.sp, color = Mut, maxLines = 1)
             }
-            val sub = when {
-                phase == 2 -> "拔掉充电器吧"
-                clock == null -> if (phase == 1) "涓流充电" else "充电中"
-                phase == 1 -> "涓流充电 · 还需 $remain"
-                else -> "还需 $remain"
-            }
-            Text(sub, fontSize = 13.sp, color = Mut, maxLines = 1)
         }
     }
 
@@ -997,12 +960,7 @@ private fun PctLabel(pct: Int, outlined: Boolean) {
 @Composable
 private fun ChargeParamsGrid(snap: BatteryRepository.Snapshot, watts: Int, currentA: Double, volt: Double?) {
     val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
-    val tempColor = when {
-        temp == null -> Txt
-        temp >= 60 -> Bad
-        temp >= 45 -> Warn
-        else -> Acc
-    }
+    val tempColor = tempColorFor(temp)
     val diffColor = when {
         snap.diffMv < 20 -> Acc
         snap.diffMv < 100 -> Warn

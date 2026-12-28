@@ -144,7 +144,7 @@ fun QrToolScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(
-            title = "二维码工具", subtitle = "文本生成 · 扫码识别 · 图片解析", onBack = onBack,
+            title = "二维码工具", onBack = onBack,
             actions = { WzBtn("保存", onClick = { qr?.let { saveToGallery(it) } }, small = true, kind = WzBtnKind.Line, enabled = qr != null) },
         )
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {

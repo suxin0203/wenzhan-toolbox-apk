@@ -87,4 +87,24 @@ object BatteryFormat {
 
     /** 功率数字字号(sp)：≥1000W 四位数降一档，防撑格（最大 83V×20A=1660W 已验证）。 */
     fun wattFontSizeSp(watts: Int): Float = if (watts >= 1000) 20f else 26f
+
+    // ---------- 温度分级（全 App 统一口径） ----------
+
+    /** 低温上限：低于 12°C 不建议 20A 大电流充电。 */
+    const val TEMP_COLD_BELOW = 12.0
+    /** 偏高起点。 */
+    const val TEMP_WARN_FROM = 45.0
+    /** 过高起点（红）。 */
+    const val TEMP_BAD_FROM = 60.0
+
+    enum class TempLevel { COLD, OK, WARN, BAD, UNKNOWN }
+
+    /** 电芯温度分级：<12 低温(蓝) · 12–44 适宜(绿) · 45–59 偏高(黄) · ≥60 过高(红)。未知返回 UNKNOWN。 */
+    fun tempLevel(tempC: Double?): TempLevel = when {
+        tempC == null || tempC.isNaN() -> TempLevel.UNKNOWN
+        tempC < TEMP_COLD_BELOW -> TempLevel.COLD
+        tempC < TEMP_WARN_FROM -> TempLevel.OK
+        tempC < TEMP_BAD_FROM -> TempLevel.WARN
+        else -> TempLevel.BAD
+    }
 }

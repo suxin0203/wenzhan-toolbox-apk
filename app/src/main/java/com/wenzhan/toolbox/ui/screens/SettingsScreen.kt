@@ -4,8 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +87,7 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(title = "我的")
-        Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 96.dp).animateContentSize(tween(200))) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 96.dp)) {
             // ===== 显示与开关（一张卡内多行）=====
             WzCard(padding = 0.dp) {
                 Column(Modifier.padding(horizontal = 14.dp)) {

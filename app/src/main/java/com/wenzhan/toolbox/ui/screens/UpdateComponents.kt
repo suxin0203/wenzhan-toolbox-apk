@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +48,8 @@ fun UpdateStateContent(
     onRetryDownload: () -> Unit,
     onInstall: () -> Unit,
     onDismiss: () -> Unit = {},
+    /** 弹窗自带标题时不需要卡内再重复版本号 */
+    showTitle: Boolean = true,
 ) {
     when (val s = state) {
         is UpdateManager.State.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,16 +72,23 @@ fun UpdateStateContent(
         is UpdateManager.State.Available -> Column {
             WzCard(tight = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "发现新版本 v${s.versionName} · ${s.sizeText}",
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f),
-                    )
+                    if (showTitle) {
+                        Text(
+                            "新版本 v${s.versionName} · ${s.sizeText}",
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        // 弹窗标题已带版本号：这里仍保留包体大小，避免信息丢失
+                        Text("更新包 ${s.sizeText}", fontSize = 12.sp, color = Mut, modifier = Modifier.weight(1f))
+                    }
                     if (s.forceUpdate) WzPill("强制更新", tone = WzTone.Bad)
                 }
                 if (s.body.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    // Release 正文原样展示（GitHub Markdown 纯文本降级）
-                    Text(s.body, fontSize = 11.5.sp, color = Mut, lineHeight = 18.sp, maxLines = 6)
+                    // Release 正文可滚动，再长也不挤压按钮
+                    Box(Modifier.fillMaxWidth().heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+                        Text(s.body, fontSize = 11.5.sp, color = Mut, lineHeight = 18.sp)
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 智霸蓝牙电量小组件选择器静态预览（250×110dp / 4×2），使用固定 dp 字号避免随系统字体缩放被裁剪 -->
+<!-- 静态预览（系统小组件选择器）：全部居中，百分比为主体 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ble_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg">
@@ -8,34 +9,42 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="14dp"
-        android:paddingTop="9dp"
-        android:paddingBottom="9dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="24dp"
+            android:layout_height="22dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <FrameLayout
+                android:layout_width="22dp"
+                android:layout_height="22dp" />
+
             <TextView
+                android:id="@+id/ble_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="智霸蓝牙电量"
                 android:textColor="#8B94A6"
-                android:textSize="11dp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:id="@+id/ble_refresh"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:background="@drawable/widget_refresh_bg"
-                android:contentDescription="扫描电量"
+                android:contentDescription="扫描蓝牙电量"
                 android:padding="5dp"
                 android:src="@drawable/ic_widget_refresh" />
         </LinearLayout>
@@ -43,19 +52,19 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="1dp"
             android:layout_weight="1"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:gravity="center"
+            android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="bottom"
+                android:baselineAligned="true"
+                android:gravity="center"
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/ble_soc"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
@@ -63,46 +72,37 @@
                     android:maxLines="1"
                     android:text="62"
                     android:textColor="#35D9B8"
-                    android:textSize="36dp"
+                    android:textSize="46dp"
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/ble_soc_unit"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="1dp"
-                    android:layout_marginBottom="5dp"
+                    android:layout_marginStart="2dp"
                     android:fontFamily="monospace"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="%"
                     android:textColor="#35D9B8"
-                    android:textSize="14dp"
+                    android:textSize="15dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content"
+                android:id="@+id/ble_sub"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="5dp"
-                android:fontFamily="sans-serif-medium"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="蓝牙电显"
-                android:textColor="#8B94A6"
-                android:textSize="12dp"
+                android:paddingHorizontal="4dp"
+                android:text="HBB **** 7K2 · 扫描于 12:04"
+                android:textColor="#EEF2F7"
+                android:textSize="10.5dp"
                 android:textStyle="bold" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="HBB **** 7K2 · 扫描于 12:04"
-            android:textColor="#EEF2F7"
-            android:textSize="10dp"
-            android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>

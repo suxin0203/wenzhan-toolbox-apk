@@ -16,7 +16,7 @@ import com.wenzhan.toolbox.data.AppStore
 import java.util.Locale
 
 /**
- * 桌面小组件：智霸锂电电量（深色圆角卡：大号电量 + 状态/功率/电流 + 温度/压差/电压一行 + 右上角手动刷新）。
+ * 桌面小组件：智霸锂电电量（深色圆角卡：全部居中，大号电量为主体；充电时下方追加「充电中 · 功率 · 电流」；底部常显温度/压差/电压；右上角手动刷新）。
  * 数据流：BatteryRepository 每次刷新终态 → BatteryWidget.push；系统周期回调(onUpdate)兜底拉新；
  * 右上角刷新按钮发广播触发即时刷新。最近一次成功快照持久化到 SharedPreferences，进程冷启动也能显示。
  * 尺寸适配：按格宽分两档布局（≥3 列用大字号版），拉伸后内容同步放大（onAppWidgetOptionsChanged 重推）。
@@ -63,6 +63,7 @@ object BatteryWidget {
     private const val COL_ACCENT = 0xFF35D9B8.toInt()
     private const val COL_WARN = 0xFFF0B04D.toInt()
     private const val COL_BAD = 0xFFF0726D.toInt()
+    private const val COL_COLD = 0xFF5AB0FF.toInt()
 
     private const val PREFS_NAME = "wenzhan_widget"
     private const val K_SOC = "smart_soc"
@@ -166,31 +167,10 @@ object BatteryWidget {
     ): RemoteViews {
         val rv = RemoteViews(ctx.packageName, layout)
         when {
-            state.expired -> renderNoData(
-                rv,
-                socColor = COL_BAD,
-                stateText = "登录已失效",
-                stateColor = COL_BAD,
-                subText = "打开 APP 重新登录",
-                subColor = COL_MUTED,
-            )
+            state.expired -> renderNoData(rv, COL_BAD, "登录已失效 · 打开 APP 重新登录", COL_BAD)
             data != null -> renderData(rv, data)
-            state.error != null -> renderNoData(
-                rv,
-                socColor = COL_BAD,
-                stateText = "刷新失败",
-                stateColor = COL_BAD,
-                subText = "刷新失败 · 打开 APP 查看",
-                subColor = COL_TEXT,
-            )
-            else -> renderNoData(
-                rv,
-                socColor = COL_MUTED,
-                stateText = null,
-                stateColor = COL_MUTED,
-                subText = "智霸锂电 · 打开 APP 刷新",
-                subColor = COL_MUTED,
-            )
+            state.error != null -> renderNoData(rv, COL_BAD, "刷新失败 · 打开 APP 查看", COL_BAD)
+            else -> renderNoData(rv, COL_MUTED, "打开 APP 刷新", COL_MUTED)
         }
         // 整卡点击进 APP;右上角刷新按钮独立广播
         rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
@@ -206,16 +186,18 @@ object BatteryWidget {
         }
         rv.setTextViewText(R.id.widget_soc, d.soc.toString())
         rv.setTextViewText(R.id.widget_soc_unit, "%")
+        rv.setViewVisibility(R.id.widget_soc_unit, View.VISIBLE)
         rv.setTextColor(R.id.widget_soc, socColor)
         rv.setTextColor(R.id.widget_soc_unit, socColor)
 
-        // 常显一行：温度 / 压差 / 电压，按阈值分色
+        // 常显一行：温度 / 压差 / 电压（同字号同基线），温度按统一分级上色
         val temp = d.tempC
-        val tempColor = when {
-            temp == null -> COL_TEXT
-            temp >= 60 -> COL_BAD
-            temp >= 45 -> COL_WARN
-            else -> COL_TEXT
+        val tempColor = when (BatteryFormat.tempLevel(temp?.toDouble())) {
+            BatteryFormat.TempLevel.COLD -> COL_COLD
+            BatteryFormat.TempLevel.OK -> COL_ACCENT
+            BatteryFormat.TempLevel.WARN -> COL_WARN
+            BatteryFormat.TempLevel.BAD -> COL_BAD
+            BatteryFormat.TempLevel.UNKNOWN -> COL_TEXT
         }
         rv.setTextViewText(R.id.widget_temp, if (temp == null) "--°C" else "${temp}°C")
         rv.setTextColor(R.id.widget_temp, tempColor)
@@ -235,47 +217,26 @@ object BatteryWidget {
         rv.setViewVisibility(R.id.widget_metrics, View.VISIBLE)
         rv.setViewVisibility(R.id.widget_sub, View.GONE)
 
-        // 右侧中心：充电中 + 功率 + 电流；静置只显示「静置中」
-        rv.setViewVisibility(R.id.widget_state, View.VISIBLE)
+        // 静置不显示状态（默认就是静置）；仅充电时在百分比下方显示「充电中 · 功率 · 电流」
         if (d.charging) {
-            rv.setTextViewText(R.id.widget_state, "充电中")
-            rv.setTextColor(R.id.widget_state, COL_ACCENT)
-            rv.setTextViewText(R.id.widget_power, if (d.power == "--") "--" else "${d.power} W")
-            rv.setTextColor(R.id.widget_power, COL_TEXT)
-            rv.setViewVisibility(R.id.widget_power, View.VISIBLE)
-            rv.setTextViewText(R.id.widget_current, if (d.current == "--") "--" else "${d.current} A")
-            rv.setTextColor(R.id.widget_current, COL_MUTED)
-            rv.setViewVisibility(R.id.widget_current, View.VISIBLE)
+            val parts = ArrayList<String>(3)
+            parts.add("充电中")
+            if (d.power != "--") parts.add("${d.power}W")
+            if (d.current != "--") parts.add("${d.current}A")
+            rv.setTextViewText(R.id.widget_charge, parts.joinToString(" · "))
+            rv.setTextColor(R.id.widget_charge, COL_ACCENT)
+            rv.setViewVisibility(R.id.widget_charge, View.VISIBLE)
         } else {
-            rv.setTextViewText(R.id.widget_state, "静置中")
-            rv.setTextColor(R.id.widget_state, COL_MUTED)
-            rv.setViewVisibility(R.id.widget_power, View.GONE)
-            rv.setViewVisibility(R.id.widget_current, View.GONE)
+            rv.setViewVisibility(R.id.widget_charge, View.GONE)
         }
     }
 
-    private fun renderNoData(
-        rv: RemoteViews,
-        socColor: Int,
-        stateText: String?,
-        stateColor: Int,
-        subText: String,
-        subColor: Int,
-    ) {
+    private fun renderNoData(rv: RemoteViews, socColor: Int, subText: String, subColor: Int) {
         rv.setTextViewText(R.id.widget_soc, "--")
-        rv.setTextViewText(R.id.widget_soc_unit, "%")
         rv.setTextColor(R.id.widget_soc, socColor)
-        rv.setTextColor(R.id.widget_soc_unit, socColor)
+        rv.setViewVisibility(R.id.widget_soc_unit, View.GONE)
         rv.setViewVisibility(R.id.widget_metrics, View.GONE)
-        if (stateText != null) {
-            rv.setTextViewText(R.id.widget_state, stateText)
-            rv.setTextColor(R.id.widget_state, stateColor)
-            rv.setViewVisibility(R.id.widget_state, View.VISIBLE)
-        } else {
-            rv.setViewVisibility(R.id.widget_state, View.GONE)
-        }
-        rv.setViewVisibility(R.id.widget_power, View.GONE)
-        rv.setViewVisibility(R.id.widget_current, View.GONE)
+        rv.setViewVisibility(R.id.widget_charge, View.GONE)
         rv.setTextViewText(R.id.widget_sub, subText)
         rv.setTextColor(R.id.widget_sub, subColor)
         rv.setViewVisibility(R.id.widget_sub, View.VISIBLE)

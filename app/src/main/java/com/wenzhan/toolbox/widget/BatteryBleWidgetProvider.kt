@@ -20,7 +20,7 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * 桌面小组件：智霸蓝牙电量（蓝牙电显版）。
+ * 桌面小组件：智霸蓝牙电量（蓝牙电显版，全部居中：大号百分比 + 编号/时间一行）。
  * 数据流：广播名解析（编号+SOC），无需连接。刷新时做一次约 5 秒的短扫描，
  * 取已绑定列表里第一块扫到的电池最新广播；结果落盘，跨进程重启也能显示最近一次电量。
  * 刷新途径：右上角按钮（失败给原因）/ 系统周期 onUpdate 30 分钟兜底（失败静默保留旧值）/ 拉伸重排。
@@ -67,6 +67,7 @@ object BleWidget {
     private const val COL_ACCENT = 0xFF35D9B8.toInt()
     private const val COL_WARN = 0xFFF0B04D.toInt()
     private const val COL_BAD = 0xFFF0726D.toInt()
+    private const val COL_COLD = 0xFF5AB0FF.toInt()
 
     /** 最近一次扫描结果（内存缓存 + 落盘，跨进程可用）。 */
     private data class Last(
@@ -119,10 +120,8 @@ object BleWidget {
             val rv = RemoteViews(context.packageName, layoutFor(mgr, id))
             val color = if (isError) COL_BAD else COL_ACCENT
             rv.setTextViewText(R.id.ble_soc, "--")
-            rv.setTextViewText(R.id.ble_soc_unit, "%")
+            rv.setViewVisibility(R.id.ble_soc_unit, View.GONE)
             rv.setTextColor(R.id.ble_soc, color)
-            rv.setTextColor(R.id.ble_soc_unit, color)
-            rv.setViewVisibility(R.id.ble_badge, View.GONE)
             rv.setTextViewText(R.id.ble_sub, sub)
             rv.setTextColor(R.id.ble_sub, if (isError) COL_BAD else COL_TEXT)
             rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(context))
@@ -137,6 +136,7 @@ object BleWidget {
         if (l != null && l.soc != null) {
             rv.setTextViewText(R.id.ble_soc, l.soc.toString())
             rv.setTextViewText(R.id.ble_soc_unit, "%")
+            rv.setViewVisibility(R.id.ble_soc_unit, View.VISIBLE)
             val socColor = when {
                 l.soc < 20 -> COL_BAD
                 l.soc <= 30 -> COL_WARN
@@ -144,18 +144,15 @@ object BleWidget {
             }
             rv.setTextColor(R.id.ble_soc, socColor)
             rv.setTextColor(R.id.ble_soc_unit, socColor)
-            rv.setViewVisibility(R.id.ble_badge, View.VISIBLE)
             val codePart = l.code?.takeIf { it.isNotBlank() }?.let { maskCode(it) + " · " } ?: ""
             rv.setTextViewText(R.id.ble_sub, "${codePart}扫描于 ${formatTime(l.timeMs)}")
             rv.setTextColor(R.id.ble_sub, COL_TEXT)
         } else {
             rv.setTextViewText(R.id.ble_soc, "--")
-            rv.setTextViewText(R.id.ble_soc_unit, "%")
+            rv.setViewVisibility(R.id.ble_soc_unit, View.GONE)
             rv.setTextColor(R.id.ble_soc, COL_MUTED)
-            rv.setTextColor(R.id.ble_soc_unit, COL_MUTED)
-            rv.setViewVisibility(R.id.ble_badge, View.GONE)
-            rv.setTextViewText(R.id.ble_sub, "蓝牙电显 · 点右上角扫描")
-            rv.setTextColor(R.id.ble_sub, COL_TEXT)
+            rv.setTextViewText(R.id.ble_sub, "点右上角扫描")
+            rv.setTextColor(R.id.ble_sub, COL_MUTED)
         }
         rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(ctx))
         rv.setOnClickPendingIntent(R.id.ble_refresh, scanIntent(ctx))

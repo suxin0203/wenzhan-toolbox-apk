@@ -62,7 +62,6 @@ import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
-import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
@@ -81,7 +80,7 @@ fun BatteryControlScreen(onBack: () -> Unit) {
     val vol = snap?.let { BatteryFormat.voltageV(it.voltage) } ?: "--"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(
-            title = "电池控制", subtitle = "需已登录且有编号", onBack = onBack,
+            title = "电池控制", onBack = onBack,
             actions = { if (snap != null) WzPill("${snap.volume}% · ${vol}V") },
         )
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
@@ -90,7 +89,7 @@ fun BatteryControlScreen(onBack: () -> Unit) {
                     Text("电池控制需要智霸账户与电池编号", fontSize = 12.5.sp, color = Mut, modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
+                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch, tempRaw = snap?.temp)
             }
         }
     }
@@ -101,8 +100,10 @@ fun BatteryControlScreen(onBack: () -> Unit) {
  * MOS 放电开关（二次确认+任务轮询）、充电限流（档位+自定义）、电池出厂信息、鸣笛寻电池（15s 节流）。
  */
 @Composable
-private fun BatteryControlCard(mosFromSnapshot: Int?) {
+private fun BatteryControlCard(mosFromSnapshot: Int?, tempRaw: String?) {
     val scope = rememberCoroutineScope()
+    val tempC = tempRaw?.let { BatteryFormat.tempC(it).toDoubleOrNull() }
+    val tempCold = tempC != null && tempC < BatteryFormat.TEMP_COLD_BELOW
     var mosOn by remember { mutableStateOf<Boolean?>(null) } // null=未知
     var mosBusy by remember { mutableStateOf(false) }
     var mosMsg by remember { mutableStateOf("") }
@@ -123,6 +124,36 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
     var chargeBusy by remember { mutableStateOf(false) } // 限流设置防重
     var mosMsgOk by remember { mutableStateOf(true) }    // MOS 消息染色(成功 Acc/失败 Warn)
     var lastAction by remember { mutableStateOf("") }
+    var pendingChargeSet by remember { mutableStateOf<Int?>(null) } // 充电限流二次确认
+    var showWhistleConfirm by remember { mutableStateOf(false) }      // 鸣笛二次确认
+    var whistleBusy by remember { mutableStateOf(false) }             // 鸣笛请求进行中（防连点重发）
+
+    // 限流实际写入（确认后调用）
+    fun applyChargeCurrent(v: Int) {
+        customText = v.toString()
+        scope.launch {
+            chargeBusy = true
+            val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
+            chargeBusy = false
+            chargeMsg = r.message
+            if (r.ok) { chargeCur = v; lastAction = "限流 ${v}A" }
+        }
+    }
+
+    // 鸣笛实际发送（确认后调用；whistleBusy 防止回包前重复弹窗/重发）
+    fun fireWhistle() {
+        if (whistleBusy) return
+        whistleBusy = true
+        scope.launch {
+            try {
+                val r = BatteryRepository.whistle()
+                whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
+                if (r.ok) { whistleCd = 15; lastAction = "鸣笛" }
+            } finally {
+                whistleBusy = false
+            }
+        }
+    }
 
     // 快照刷新同步 MOS 状态（处理中不动，避免轮询期间被覆盖）
     LaunchedEffect(mosFromSnapshot) {
@@ -195,17 +226,9 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                     modifier = Modifier.then(if (!loggedInCheck() || mosBusy) Modifier else Modifier),
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text("切换需二次确认；关闭后电池立即停止放电，连接车辆会断电。", fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut)
             if (mosMsg.isNotEmpty()) {
                 Text(mosMsg, fontSize = 11.5.sp, color = if (mosMsgOk) Acc else Warn, modifier = Modifier.padding(top = 6.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(com.wenzhan.toolbox.ui.theme.Line))
-            Text(
-                if (lastAction.isNotEmpty()) "上次操作 · $lastAction" else "上次操作 · 暂无",
-                fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 8.dp),
-            )
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -219,6 +242,12 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
         if (!specOk) {
             Text("规格获取失败，按默认档位处理", fontSize = 11.5.sp, color = Warn, modifier = Modifier.padding(top = 4.dp))
         }
+        if (tempCold) {
+            Text(
+                "电芯温度 ${BatteryFormat.tempC(tempRaw ?: "")}°C · 低于 12°C 不建议大电流充电",
+                fontSize = 11.5.sp, color = Warn, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             gears.forEach { g ->
@@ -228,14 +257,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                     enabled = loggedInCheck() && !chargeBusy,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        customText = g.toString()
-                        scope.launch {
-                            chargeBusy = true
-                            val r = BatteryRepository.chargeCurrentSet(g, maxCurrent)
-                            chargeBusy = false
-                            chargeMsg = r.message
-                            if (r.ok) { chargeCur = g; lastAction = "限流 ${g}A" }
-                        }
+                        if (loggedInCheck() && !chargeBusy && chargeCur != g) pendingChargeSet = g
                     },
                 )
             }
@@ -253,13 +275,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                 enabled = loggedInCheck() && !chargeBusy && (customText.toIntOrNull() ?: 0) in 1..maxCurrent,
                 onClick = {
                     val v = customText.toIntOrNull() ?: return@WzBtn
-                    scope.launch {
-                        chargeBusy = true
-                        val r = BatteryRepository.chargeCurrentSet(v, maxCurrent)
-                        chargeBusy = false
-                        chargeMsg = r.message
-                        if (r.ok) { chargeCur = v; lastAction = "限流 ${v}A" }
-                    }
+                    if (loggedInCheck() && !chargeBusy && chargeCur != v) pendingChargeSet = v
                 },
             )
         }
@@ -283,23 +299,15 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
         title = "鸣笛寻电池", sub = whistleMsg.ifEmpty { "电池鸣响数声，便于近场定位" },
         icon = Icons.Outlined.VolumeUp, iconTint = Txt,
         onClick = {
-            if (loggedInCheck() && whistleCd <= 0) scope.launch {
-                val r = BatteryRepository.whistle()
-                whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
-                if (r.ok) { whistleCd = 15; lastAction = "鸣笛" }
-            }
+            if (loggedInCheck() && whistleCd <= 0 && !whistleBusy) showWhistleConfirm = true
         },
         end = {
             WzBtn(
                 if (whistleCd > 0) "${whistleCd}s" else "鸣笛",
                 onClick = {
-                    if (loggedInCheck() && whistleCd <= 0) scope.launch {
-                        val r = BatteryRepository.whistle()
-                        whistleMsg = if (r.ok) "已发送，听声寻电池" else r.message
-                        if (r.ok) { whistleCd = 15; lastAction = "鸣笛" }
-                    }
+                    if (loggedInCheck() && whistleCd <= 0 && !whistleBusy) showWhistleConfirm = true
                 },
-                small = true, enabled = loggedInCheck() && whistleCd <= 0,
+                small = true, enabled = loggedInCheck() && whistleCd <= 0 && !whistleBusy,
             )
         },
     )
@@ -309,6 +317,37 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
     // 出厂参数面板：规格整图浏览（小程序同源 getBatterySpec）
     if (showSpecDialog && specEntries.isNotEmpty()) {
         SpecImageDialog(entries = specEntries, onDismiss = { showSpecDialog = false })
+    }
+
+    // 充电限流二次确认（防误触改小/改大电流）
+    pendingChargeSet?.let { target ->
+        WzDialog(
+            title = "设置充电限流为 ${target}A？",
+            body = buildString {
+                append("当前 ${chargeCur?.let { "${it}A" } ?: "未知"} → ${target}A")
+                if (tempCold) append("\n当前电芯温度 ${BatteryFormat.tempC(tempRaw ?: "")}°C，低于 12°C 不建议大电流充电。")
+            },
+            confirmText = "确认设置",
+            onConfirm = {
+                pendingChargeSet = null
+                applyChargeCurrent(target)
+            },
+            onDismiss = { pendingChargeSet = null },
+        )
+    }
+
+    // 鸣笛二次确认（防误触半夜鸣笛）
+    if (showWhistleConfirm) {
+        WzDialog(
+            title = "鸣笛寻电池？",
+            body = "电池会鸣笛数声，确认现在发送？",
+            confirmText = "鸣笛",
+            onConfirm = {
+                showWhistleConfirm = false
+                fireWhistle()
+            },
+            onDismiss = { showWhistleConfirm = false },
+        )
     }
 
     // MOS 二次确认（Q2 决策：防误触断电）

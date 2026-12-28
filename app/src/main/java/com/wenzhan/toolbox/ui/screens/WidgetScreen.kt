@@ -46,11 +46,12 @@ private val WgTxt = Color(0xFFEEF2F7)
 private val WgMut = Color(0xFF8B94A6)
 private val WgAcc = Color(0xFF35D9B8)
 private val WgBad = Color(0xFFF0726D)
+private val WgWarn = Color(0xFFF0B04D)
 private val WgDim = Color(0xFF5C6575)
 
 /**
  * 桌面小组件（原型 scr-widget）：两个 4×2 组件的状态预览与说明。
- * 真正的小组件由 widget/ 下的 RemoteViews 提供，这里按原型做固定深色预览。
+ * 真正的小组件由 widget/ 下的 RemoteViews 提供，这里按同一套「全部居中」设计做固定深色预览。
  */
 @Composable
 fun WidgetScreen(onBack: () -> Unit) {
@@ -74,16 +75,13 @@ fun WidgetScreen(onBack: () -> Unit) {
             ) {
                 when (smartState) {
                     0 -> {
-                        WgSmart(big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W", rightSub = "4.2 A",
-                            sub = listOf("28°C", "压差 12mV", "80V"))
-                        WgSmart(compact = true, big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W", rightSub = "4.2 A",
-                            sub = listOf("28°C", "压差 12mV", "80V"))
+                        WgSmart(soc = "79", color = WgAcc, charge = "充电中 · 336W · 4.2A", metrics = WgMetrics(28, WgAcc, 12, WgWarn, "80"))
+                        WgSmart(soc = "79", color = WgAcc, charge = "充电中 · 336W · 4.2A", metrics = WgMetrics(28, WgAcc, 12, WgWarn, "80"), compact = true)
                         Text("宽版 / 紧凑版", fontSize = 11.5.sp, color = Color(0xFF475467))
                     }
-                    1 -> WgSmart(big = "79", bigColor = WgAcc, rightTop = "静置中", rightTopColor = WgMut,
-                        sub = listOf("28°C", "压差 12mV", "80V"))
-                    2 -> WgSmart(big = "--", bigColor = WgBad, rightTop = "刷新失败", rightTopColor = WgBad, sub = listOf("刷新失败 · 打开 APP 查看"))
-                    else -> WgSmart(big = "--", bigColor = WgMut, sub = listOf("智霸锂电 · 打开 APP 刷新"))
+                    1 -> WgSmart(soc = "79", color = WgAcc, metrics = WgMetrics(28, WgAcc, 12, WgWarn, "80"))
+                    2 -> WgSmart(soc = "--", color = WgBad, sub = "刷新失败 · 打开 APP 查看")
+                    else -> WgSmart(soc = "--", color = WgMut, sub = "打开 APP 刷新")
                 }
             }
 
@@ -99,9 +97,9 @@ fun WidgetScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF141C26)).padding(16.dp),
             ) {
                 if (bleState == 0) {
-                    WgBle(big = "62", bigColor = WgAcc, rightMain = "蓝牙电显", sub = listOf("HBB **** 7K2", "扫描于 12:04"))
+                    WgBle(soc = "62", color = WgAcc, sub = "HBB **** 7K2 · 扫描于 12:04")
                 } else {
-                    WgBle(big = "--", bigColor = WgMut, rightMain = "蓝牙电显", sub = listOf("点右上角扫描"))
+                    WgBle(soc = "--", color = WgMut, sub = "点右上角扫描")
                 }
             }
 
@@ -115,80 +113,82 @@ fun WidgetScreen(onBack: () -> Unit) {
     }
 }
 
-/** 智霸锂电组件预览（宽版 / 紧凑版） */
+/** 组件底部常显指标：温度 / 压差 / 电压（阈值色） */
+private data class WgMetrics(val temp: Int, val tempColor: Color, val diff: Int, val diffColor: Color, val voltage: String)
+
+/** 智霸锂电组件预览：全部居中，百分比为主体 */
 @Composable
 private fun WgSmart(
-    big: String,
-    bigColor: Color,
+    soc: String,
+    color: Color,
+    charge: String? = null,
+    metrics: WgMetrics? = null,
+    sub: String? = null,
     compact: Boolean = false,
-    rightTop: String? = null,
-    rightTopColor: Color = WgAcc,
-    rightMain: String? = null,
-    rightSub: String? = null,
-    sub: List<String> = emptyList(),
-    tail: String? = null,
 ) {
     val m = if (compact) Modifier.widthIn(max = 250.dp) else Modifier
     Column(
-        m.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = 16.dp, vertical = 14.dp),
+        m.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("智霸锂电", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = WgMut)
-            Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(14.dp))
+        Box(Modifier.fillMaxWidth().height(22.dp)) {
+            Text("智霸锂电", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(12.dp))
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(big, fontSize = if (compact) 34.sp else 46.sp, lineHeight = if (compact) 36.sp else 48.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = bigColor)
-                if (big != "--") Text("%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = bigColor.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 4.dp))
-            }
-            if (rightTop != null || rightMain != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (rightTop != null) Text(rightTop, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rightTopColor)
-                    if (rightMain != null) Text(rightMain, fontSize = if (compact) 17.sp else 22.sp, lineHeight = 24.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = WgTxt)
-                    if (rightSub != null) Text(rightSub, fontSize = if (compact) 11.sp else 13.sp, lineHeight = 15.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = WgTxt)
-                }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                soc, fontSize = if (compact) 34.sp else 44.sp, lineHeight = if (compact) 36.sp else 46.sp,
+                fontFamily = Mono, fontWeight = FontWeight.Bold, color = color,
+            )
+            if (soc != "--") {
+                Text("%", fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.75f), modifier = Modifier.padding(start = 1.dp, bottom = 3.dp))
             }
         }
-        if (sub.isNotEmpty() || tail != null) {
-            Spacer(Modifier.height(7.dp))
-            val parts = sub + listOfNotNull(tail)
-            Row {
-                parts.forEachIndexed { i, s ->
-                    if (i > 0) Text(" · ", fontSize = 11.5.sp, color = WgDim)
-                    Text(s, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = WgTxt)
-                }
+        if (charge != null) {
+            Text(charge, fontSize = if (compact) 10.sp else 11.sp, fontWeight = FontWeight.Bold, color = WgAcc, modifier = Modifier.padding(top = 1.dp))
+        }
+        if (sub != null) {
+            Text(sub, fontSize = if (compact) 10.sp else 11.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (metrics != null) {
+            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.Bottom) {
+                Text("${metrics.temp}°C", fontSize = if (compact) 9.5.sp else 10.5.sp, fontWeight = FontWeight.Bold, color = metrics.tempColor)
+                Text(" · ", fontSize = if (compact) 9.5.sp else 10.5.sp, color = WgDim)
+                Text("压差 ${metrics.diff}mV", fontSize = if (compact) 9.5.sp else 10.5.sp, fontWeight = FontWeight.Bold, color = metrics.diffColor)
+                Text(" · ", fontSize = if (compact) 9.5.sp else 10.5.sp, color = WgDim)
+                Text("${metrics.voltage}V", fontSize = if (compact) 9.5.sp else 10.5.sp, fontWeight = FontWeight.Bold, color = WgTxt)
             }
         }
     }
 }
 
-/** 智霸蓝牙电量组件预览 */
+/** 智霸蓝牙电量组件预览：全部居中 */
 @Composable
-private fun WgBle(big: String, bigColor: Color, rightMain: String, sub: List<String>) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("智霸蓝牙电量", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = WgMut)
-            Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0x14FFFFFF)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(14.dp))
+private fun WgBle(soc: String, color: Color, sub: String) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(22.dp)) {
+            Text("智霸蓝牙电量", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(12.dp))
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(big, fontSize = 46.sp, lineHeight = 48.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = bigColor)
-                if (big != "--") Text("%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = bigColor.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Text(rightMain, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        Spacer(Modifier.height(7.dp))
-        Row {
-            sub.forEachIndexed { i, s ->
-                if (i > 0) Text(" · ", fontSize = 11.5.sp, color = WgDim)
-                Text(s, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = WgTxt)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(soc, fontSize = 46.sp, lineHeight = 48.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = color)
+            if (soc != "--") {
+                Text("%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.75f), modifier = Modifier.padding(start = 1.dp, bottom = 3.dp))
             }
         }
+        Text(sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (soc == "--") WgMut else WgTxt, modifier = Modifier.padding(top = 2.dp))
     }
 }

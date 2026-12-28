@@ -58,15 +58,12 @@ import com.wenzhan.toolbox.ui.components.WzChip
 import com.wenzhan.toolbox.ui.components.WzDialog
 import com.wenzhan.toolbox.ui.components.WzField
 import com.wenzhan.toolbox.ui.components.WzIconBtn
-import com.wenzhan.toolbox.ui.components.WzPill
 import com.wenzhan.toolbox.ui.components.WzRow
 import com.wenzhan.toolbox.ui.components.WzSecTitle
 import com.wenzhan.toolbox.ui.components.WzSegs
 import com.wenzhan.toolbox.ui.components.WzSwitch
-import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.AccSoft
-import com.wenzhan.toolbox.ui.theme.Bad
 import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Mut
@@ -75,6 +72,7 @@ import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
 import com.wenzhan.toolbox.ui.theme.WarnSoft
 import com.wenzhan.toolbox.ui.theme.isDarkTheme
+import com.wenzhan.toolbox.ui.theme.tempColorFor
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,20 +87,12 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
 
-    val diff = snap?.diffMv ?: 0
-    val diffTone = when {
-        diff >= 100 -> WzTone.Bad
-        diff >= 20 -> WzTone.Warn
-        else -> WzTone.Acc
-    }
-    val cellCount = snap?.cells?.size ?: 0
-
+    // 串数只在「单体电压」卡头出现一次，压差只在卡底出现一次（AppBar 不再重复）
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         WzAppBar(
             title = "电池详情",
-            subtitle = (if (cellCount > 0) "$cellCount 串" else "电芯数据") + (snap?.typeName?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
+            subtitle = snap?.typeName?.takeIf { it.isNotEmpty() },
             onBack = onBack,
-            actions = { if (snap != null) WzPill("压差 ${diff}mV", tone = diffTone) },
         )
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
             if (snap == null) {
@@ -119,12 +109,7 @@ fun BatteryDetailScreen(onBack: () -> Unit) {
 @Composable
 private fun OverviewContent(snap: BatteryRepository.Snapshot) {
     val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
-    val tempColor = when {
-        temp == null -> Txt
-        temp >= 60 -> Bad
-        temp >= 45 -> Warn
-        else -> Acc
-    }
+    val tempColor = tempColorFor(temp)
     // ===== 全部参数 =====
     WzCard(padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,10 +188,7 @@ private fun OverviewContent(snap: BatteryRepository.Snapshot) {
         val min = snap.cells.min()
         val max = snap.cells.max()
         WzCard(padding = 14.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("逐串读数", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
-                Text("按串号从左到右", fontSize = 11.5.sp, color = Dim)
-            }
+            Text("逐串读数", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
             Spacer(Modifier.height(10.dp))
             snap.cells.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

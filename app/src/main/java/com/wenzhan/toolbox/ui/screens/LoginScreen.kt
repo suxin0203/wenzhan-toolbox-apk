@@ -75,7 +75,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        WzAppBar(title = "登录智霸账户", subtitle = "两步验证 · 防验证码滥用", onBack = onBack)
+        WzAppBar(title = "登录智霸账户", subtitle = "两步验证", onBack = onBack)
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {
             WzWarnBox("仅支持「智霸锂电」电池\n其他品牌电池查询不到数据，请勿注册 / 登录")
             Spacer(Modifier.height(14.dp))

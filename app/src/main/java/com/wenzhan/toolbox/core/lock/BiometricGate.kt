@@ -22,12 +22,15 @@ import java.util.concurrent.Executor
  */
 object BiometricGate {
 
+    /** 指纹/人脸（弱生物识别）或锁屏密码，任一可用即可。minSdk 31 支持组合认证。 */
+    private const val AUTHENTICATORS =
+        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
     fun canAuth(context: Context): Boolean {
         return try {
             val bm = context.getSystemService(Context.BIOMETRIC_SERVICE) as android.hardware.biometrics.BiometricManager
-            bm.canAuthenticate(
-                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
-            ) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+            bm.canAuthenticate(AUTHENTICATORS) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
         } catch (t: Throwable) {
             false
         }
@@ -39,30 +42,34 @@ object BiometricGate {
         executor: Executor,
         title: String,
         subtitle: String,
-        onResult: (success: Boolean) -> Unit,
+        onResult: (success: Boolean, message: String?) -> Unit,
     ): CancellationSignal? {
         val signal = CancellationSignal()
         try {
             val prompt = BiometricPrompt.Builder(context)
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setAllowedAuthenticators(
-                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
-                )
+                .setAllowedAuthenticators(AUTHENTICATORS)
                 .build()
             prompt.authenticate(signal, executor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
+                    onResult(true, null)
                 }
 
                 override fun onAuthenticationError(code: Int, errString: CharSequence) {
-                    // 用户主动取消不算失败也不放行；其它错误（传感器异常等）放行，避免卡死
-                    onResult(false)
+                    // 取消/点「使用密码」切换：静默；其它错误把系统原因带回界面提示，避免点了没反应
+                    // 平台 BiometricPrompt 未公开错误码常量：10=用户取消，13=点「使用密码」切换，5=被系统取消
+                    val cancelled = code == 10 || code == 13 || code == 5
+                    onResult(false, if (cancelled) null else (errString?.toString()?.takeIf { it.isNotBlank() } ?: "验证失败，请重试"))
+                }
+
+                override fun onAuthenticationFailed() {
+                    // 单次指纹不匹配：系统提示会自动重试，这里不结束流程
                 }
             })
             return signal
         } catch (t: Throwable) {
-            onResult(false)
+            onResult(false, "验证不可用：${t.message ?: t.javaClass.simpleName}")
             return null
         }
     }

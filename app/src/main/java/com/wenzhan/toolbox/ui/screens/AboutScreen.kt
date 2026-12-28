@@ -49,6 +49,26 @@ import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Txt
 
+/** 拉起微信：优先 Launcher Intent（Android 11+ 依赖清单 <queries> 声明），失败再试隐式/深链兜底。 */
+private fun openWeChat(context: android.content.Context) {
+    val pm = context.packageManager
+    val launch = pm.getLaunchIntentForPackage("com.tencent.mm")
+    if (launch == null) {
+        Toast.makeText(context, "未安装微信", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val candidates = listOf(
+        launch,
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.tencent.mm"),
+        Intent(Intent.ACTION_VIEW, Uri.parse("weixin://")).setPackage("com.tencent.mm"),
+    )
+    for (intent in candidates) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return
+    }
+    Toast.makeText(context, "打开微信失败", Toast.LENGTH_SHORT).show()
+}
+
 /** 关于（原型 scr-about）：版本、作者、GitHub、公众号二维码。 */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
@@ -69,7 +89,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     Text("文栈工具箱", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
                     Text(
-                        "v${BuildConfig.VERSION_NAME} · 个人自用的两轮电动车工具箱",
+                        "v${BuildConfig.VERSION_NAME} · 两轮电动车工具箱",
                         fontSize = 11.5.sp, color = Mut, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -97,21 +117,12 @@ fun AboutScreen(onBack: () -> Unit) {
             // 公众号二维码
             WzCard(tight = true) {
                 Row(
-                    Modifier.fillMaxWidth().clickable {
-                        val intent = context.packageManager.getLaunchIntentForPackage("com.tencent.mm")
-                        if (intent != null) {
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(intent) }
-                                .onFailure { Toast.makeText(context, "打开微信失败", Toast.LENGTH_SHORT).show() }
-                        } else {
-                            Toast.makeText(context, "未安装微信", Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    Modifier.fillMaxWidth().clickable { openWeChat(context) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("公众号二维码", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Text("点击直接拉起微信，无需扫码权限", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 2.dp))
+                        Text("点击打开微信", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 2.dp))
                     }
                     Spacer(Modifier.height(10.dp))
                     Image(

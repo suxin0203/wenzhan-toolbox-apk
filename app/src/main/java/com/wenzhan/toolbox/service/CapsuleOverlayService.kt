@@ -158,7 +158,16 @@ class CapsuleOverlayService : Service() {
                 }
                 pct.setTextColor(Color.parseColor(color))
                 pct.text = (if (charging) "⚡" else "") + "${s.volume}%"
-                temp.text = "${BatteryFormat.tempC(s.temp)}°C"
+                val tempStr = BatteryFormat.tempC(s.temp)
+                temp.text = "${tempStr}°C"
+                // 温度分色与首页/详情/小组件一致：<12 低温蓝 · 12–44 适宜绿 · 45–59 偏高黄 · ≥60 过高红
+                temp.setTextColor(Color.parseColor(when (BatteryFormat.tempLevel(tempStr.toDoubleOrNull())) {
+                    BatteryFormat.TempLevel.COLD -> "#5AB0FF"
+                    BatteryFormat.TempLevel.OK -> "#35D9B8"
+                    BatteryFormat.TempLevel.WARN -> "#F0B04D"
+                    BatteryFormat.TempLevel.BAD -> "#F0726D"
+                    BatteryFormat.TempLevel.UNKNOWN -> "#8B94A6"
+                }))
             }
             else -> { pct.text = "--%"; temp.text = "" }
         }

@@ -48,6 +48,9 @@ val Warn: Color @Composable get() = if (isDarkTheme()) Color(0xFFF0B04D) else Co
 val WarnSoft: Color @Composable get() = if (isDarkTheme()) Color(0x24F0B04D) else Color(0x1FB26A00)
 val Bad: Color @Composable get() = if (isDarkTheme()) Color(0xFFF0726D) else Color(0xFFC0392F)
 val BadSoft: Color @Composable get() = if (isDarkTheme()) Color(0x24F0726D) else Color(0x1AC0392F)
+/** 低温（<12°C）：蓝色。大电流充电/骑行前需回温 */
+val Cold: Color @Composable get() = if (isDarkTheme()) Color(0xFF5AB0FF) else Color(0xFF1D6FD6)
+val ColdSoft: Color @Composable get() = if (isDarkTheme()) Color(0x245AB0FF) else Color(0x1F1D6FD6)
 val Num: Color @Composable get() = if (isDarkTheme()) Color(0xFFF5C34D) else Color(0xFFA86E00)
 
 @Composable

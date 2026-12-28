@@ -468,7 +468,7 @@ fun BleBatteryContent(onOpenNiu: () -> Unit = {}) {
             }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
             WzAppBar(
-                title = "高级与诊断", subtitle = "低频 · 只读调查", onBack = { showAdv = false },
+                title = "高级与诊断", subtitle = "只读", onBack = { showAdv = false },
                 actions = {
                     WzPill(
                         phaseLabel,

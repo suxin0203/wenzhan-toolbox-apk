@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -505,7 +507,15 @@ fun WzDialog(
             Modifier.fillMaxWidth().shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(CardBg).padding(16.dp),
         ) {
             Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
-            if (body != null) Text(body, fontSize = 12.5.sp, lineHeight = 20.sp, color = Mut, modifier = Modifier.padding(top = 6.dp))
+            if (body != null) {
+                // weight + fill=false：窗口变矮（横屏/分屏/大字体）时先保证底部按钮高度，正文在剩余空间内滚动
+                Column(
+                    Modifier.weight(1f, fill = false).padding(top = 6.dp)
+                        .heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                ) {
+                    Text(body, fontSize = 12.5.sp, lineHeight = 20.sp, color = Mut)
+                }
+            }
             if (content != null) { Spacer(Modifier.height(8.dp)); content() }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 if (dismissText != null) {

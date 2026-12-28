@@ -63,7 +63,7 @@ fun LogsScreen(onBack: () -> Unit) {
     val fileNames = listOf("wenzhan-request-logs.txt", "ble_battery_log.txt", "niu_ble_log.txt")
     val meta = listOf(
         "最近 500 条 · 导出 ${fileNames[0]}",
-        "最近 4000 条 · 超 4MB 归档 .old（${fileNames[1]}）",
+        "最近 4000 条 · 超 4MB 自动归档 · ${fileNames[1]}",
         "最近 1500 条 · 导出 ${fileNames[2]}",
     )
 
@@ -86,7 +86,7 @@ fun LogsScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         WzAppBar(
-            title = "日志", subtitle = "低频 · 排查问题时打开", onBack = onBack,
+            title = "日志", onBack = onBack,
             actions = { WzBtn("导出", onClick = { exportLauncher.launch(fileNames[tab]) }, small = true, kind = WzBtnKind.Line) },
         )
         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 4.dp)) {

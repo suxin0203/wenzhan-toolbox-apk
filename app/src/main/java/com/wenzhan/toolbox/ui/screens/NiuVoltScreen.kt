@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,14 +14,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.ElectricBike
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -73,7 +77,6 @@ import com.wenzhan.toolbox.ui.components.WzIconBtn
 import com.wenzhan.toolbox.ui.components.WzLink
 import com.wenzhan.toolbox.ui.components.WzOptionRow
 import com.wenzhan.toolbox.ui.components.WzPill
-import com.wenzhan.toolbox.ui.components.WzSecTitle
 import com.wenzhan.toolbox.ui.components.WzSwitch
 import com.wenzhan.toolbox.ui.components.WzTone
 import com.wenzhan.toolbox.ui.components.WzWarnBox
@@ -81,13 +84,16 @@ import com.wenzhan.toolbox.ui.theme.Acc
 import com.wenzhan.toolbox.ui.theme.AccInk
 import com.wenzhan.toolbox.ui.theme.AccSoft
 import com.wenzhan.toolbox.ui.theme.Bad
+import com.wenzhan.toolbox.ui.theme.CardBg
 import com.wenzhan.toolbox.ui.theme.Dim
 import com.wenzhan.toolbox.ui.theme.Line
+import com.wenzhan.toolbox.ui.theme.Line2
 import com.wenzhan.toolbox.ui.theme.Mut
 import com.wenzhan.toolbox.ui.theme.Surface2
 import com.wenzhan.toolbox.ui.theme.Surface3
 import com.wenzhan.toolbox.ui.theme.Txt
 import com.wenzhan.toolbox.ui.theme.Warn
+import com.wenzhan.toolbox.ui.theme.WarnSoft
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,14 +106,6 @@ import java.util.Locale
 private data class FrameLog(val time: String, val sent: Boolean, val text: String, val hex: String?)
 
 private val TIME_FMT = SimpleDateFormat("HH:mm:ss", Locale.CHINA)
-
-/** 电压档确认弹窗警告：安全红线 + 档位不匹配的真实表现（用户真车实测 2026-10）。 */
-private const val VOLTAGE_MISMATCH_WARNING =
-    "电池实际电压必须与目标档位一致，不匹配不会立刻损坏车辆，但仪表会异常：\n" +
-        "· 实际电池比档位高（如 72V 电池切 60V 档）→ 车机可能提示错误/警告代码 11；\n" +
-        "· 实际电池比档位低（如 60V 电池切 72V 档）→ 仪表可能显示电压过低、电量进度条为零，" +
-        "继续大电流骑行有烧毁控制器风险。\n" +
-        "请在车辆静止、电门开启(便于观察仪表)、不拧油门时操作；调错档位改回正确档位即可恢复。"
 
 /** 待确认的发送动作(调压/其他功能/容量共用一个确认弹窗)。 */
 private class PendingSend(
@@ -267,7 +265,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             val ok = client.connect(d)
             // 失败原因优先用客户端事件给出的具体信息(如"连到的是音箱/其他设备")
             if (ok) {
-                message = "已连接 ${d.name},服务就绪"
+                message = "" // 连接状态由下方「已连接」卡片展示，不再用警告色消息重复
             } else if (message == "连接中…" || message.isEmpty()) {
                 message = "连接失败"
             }
@@ -436,18 +434,17 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         BleConnState.CONNECTED, BleConnState.CONNECTING, BleConnState.DISCONNECTING -> WzTone.Warn
         BleConnState.DISCONNECTED -> WzTone.Mute
     }
-    val stepText = when (step) {
-        1 -> "连接…"
-        2 -> "选方案"
-        3 -> "选电压"
-        else -> "确认"
+    val stepTitle = when (step) {
+        1 -> "连接车机"
+        2 -> "选择方案"
+        3 -> "选择电压"
+        else -> "确认调压"
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!showTools) {
             WzAppBar(
                 title = "小牛调压",
-                subtitle = "第 $step 步 / 共 4 步 · $stepText",
                 onBack = onBack,
                 actions = {
                     WzPill(connLabel, tone = connTone)
@@ -456,39 +453,64 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 },
             )
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {
-                // ===== 4 步步骤条 =====
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("① 连接车机", "② 选择方案", "③ 选择电压", "④ 确认").forEachIndexed { i, label ->
+                // 每步只有一个主标题 + 极简进度 N/4（不再重复四步文字标签与 AppBar 副标题）
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(stepTitle, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Txt, modifier = Modifier.weight(1f))
+                    Text("${step}/4", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Mut, fontFamily = Mono, modifier = Modifier.padding(bottom = 3.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(4) { i ->
                         val idx = i + 1
-                        val on = step == idx
-                        val done = step > idx
-                        Column(Modifier.weight(1f)) {
-                            Box(
-                                Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
-                                    .background(if (done || on) Acc.copy(alpha = if (on) 0.55f else 1f) else Surface3),
-                            )
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                color = if (on) Acc else if (done) Txt else Dim,
-                            )
-                        }
+                        Box(
+                            Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
+                                .background(if (idx < step) Acc else if (idx == step) Acc.copy(alpha = 0.55f) else Surface3),
+                        )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
+
+                if (step >= 2) {
+                    // 已连接摘要（步骤 2~4 顶部一行，非卡片）
+                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(if (connected) Acc else Warn, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (connected) "已连接 · $connLabel" else "未连接车机",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = if (connected) Acc else Warn, modifier = Modifier.weight(1f),
+                        )
+                        if (connected) {
+                            WzBtn("断开", onClick = { scope.launch { client.disconnect() } }, small = true, kind = WzBtnKind.Ghost)
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        WzLink("更换 ›", onClick = { step = 1 })
+                    }
+                }
+                if (message.isNotEmpty()) {
+                    Text(message, fontSize = 12.sp, color = Warn, modifier = Modifier.padding(bottom = 8.dp))
+                }
 
                 if (step == 1) {
-                    // ================= ① 连接车机 =================
-                    WzSecTitle("选择要连接的车机", trailing = if (scanning) "扫描中" else null)
-                    Spacer(Modifier.height(8.dp))
-                    if (devices.isEmpty()) {
-                        WzCard(flat = true, tight = true) {
-                            Text(
-                                if (scanning) "正在搜索小牛车机蓝牙(NIU Link / NIU Link+)…" else "扫描已停止，点下方「重新扫描」",
-                                fontSize = 12.sp, color = Mut,
-                            )
+                    // ===== ① 连接车机 =====
+                    WzCard(tight = true, padding = 12.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (scanning) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Acc)
+                                Spacer(Modifier.width(8.dp))
+                                Text("正在搜索附近车机…", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
+                            } else {
+                                Text(
+                                    if (devices.isEmpty()) "扫描已停止" else "附近车机 · ${devices.size}",
+                                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f),
+                                )
+                            }
+                            WzLink(if (scanning) "停止扫描" else "重新扫描", onClick = { if (scanning) stopScan() else startScan() })
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text("先在官方 APP 断开车机蓝牙", fontSize = 11.5.sp, color = Mut)
                     }
+                    Spacer(Modifier.height(10.dp))
                     devices.forEach { d ->
                         WzCard(tight = true, padding = 11.dp, modifier = Modifier.padding(bottom = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -508,75 +530,44 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("先在小牛官方 APP 断开车机蓝牙", fontSize = 11.5.sp, color = Mut, modifier = Modifier.weight(1f))
-                        WzLink(if (scanning) "停止扫描" else "重新扫描", onClick = { if (scanning) stopScan() else startScan() })
-                    }
-                    if (message.isNotEmpty()) {
-                        Text(message, fontSize = 12.sp, color = Warn, modifier = Modifier.padding(top = 6.dp))
-                    }
                     if (connected) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WzBtn(if (connTestRunning) "测试中…" else "连接测试", onClick = { runConnectionTest() }, enabled = !connTestRunning, small = true, kind = WzBtnKind.Line)
-                            Text(
-                                connTestResult.ifEmpty { "可逆 · 不影响骑行" },
-                                fontSize = 11.5.sp,
-                                color = when {
-                                    connTestResult.startsWith("✓") -> Acc
-                                    connTestResult.startsWith("✗") -> Bad
-                                    else -> Dim
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    WzWarnBox("车辆静止 · 不拧油门 · 电压档与电池一致")
-                    Spacer(Modifier.height(12.dp))
-                    WzBtn(
-                        if (connected) "下一步：选择方案" else "① 请先连接车辆",
-                        block = true, enabled = connected,
-                        onClick = { step = 2; message = "" },
-                    )
-                }
-
-                if (step >= 2) {
-                    // 已连接摘要条
-                    WzCard(flat = true, tight = true, padding = 12.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (connected) "已连接车机 · $connLabel" else "未连接车机",
-                                fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                color = if (connected) Acc else Warn, modifier = Modifier.weight(1f),
-                            )
-                            if (connected) {
-                                WzBtn("断开", onClick = { scope.launch { client.disconnect() } }, small = true, kind = WzBtnKind.Ghost)
-                                Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.height(2.dp))
+                        WzCard(tight = true, padding = 12.dp) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).background(Acc, CircleShape))
+                                Spacer(Modifier.width(7.dp))
+                                Text("已连接 · $connLabel", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc, modifier = Modifier.weight(1f))
                             }
-                            WzLink("更换 ›", onClick = { step = 1 })
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                WzBtn(if (connTestRunning) "测试中…" else "连接测试", onClick = { runConnectionTest() }, enabled = !connTestRunning, small = true, kind = WzBtnKind.Line)
+                                Text(
+                                    connTestResult.ifEmpty { "可逆 · 不影响骑行" },
+                                    fontSize = 11.5.sp,
+                                    color = when {
+                                        connTestResult.startsWith("成功") -> Acc
+                                        connTestResult.startsWith("失败") -> Bad
+                                        else -> Dim
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        WzBtn("下一步", block = true, onClick = { step = 2; message = "" })
                     }
-                    // 发送失败/等待结束/断连等反馈在步骤 2~4 也要可见
-                    if (message.isNotEmpty()) {
-                        Text(message, fontSize = 12.sp, color = Warn, modifier = Modifier.padding(top = 6.dp))
-                    }
-                    Spacer(Modifier.height(10.dp))
                 }
 
                 if (step == 2) {
-                    // ================= ② 选择方案 / 容量 =================
+                    // ===== ② 选择方案 / 容量 =====
                     WzCard(padding = 14.dp) {
-                        Text("② 选择方案", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Spacer(Modifier.height(10.dp))
                         WzOptionRow(title = "方案 1（推荐）", sub = "485 配置协议", selected = scheme485, onClick = { scheme485 = true })
                         Spacer(Modifier.height(8.dp))
                         WzOptionRow(title = "方案 2", sub = "串口（一线通）协议", selected = !scheme485, onClick = { scheme485 = false })
                         if (family == NiuProtocolFamily.RS485) {
                             Spacer(Modifier.height(14.dp))
-                            Text("选择电池容量", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                            Text("与实际电池一致（铅酸参考）", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                            Text("电池容量", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
+                            Text("与实际电池一致（铅酸参考）", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 2.dp))
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CurrentCode.entries.forEach { cc ->
@@ -588,66 +579,61 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 }
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        WzBtn(
-                            if (connected) "下一步：选择电压" else "① 请先连接车辆",
-                            block = true,
-                            enabled = connected && !connTestRunning && !awaitingCar,
-                            onClick = { step = 3 },
-                        )
                     }
+                    Spacer(Modifier.height(12.dp))
+                    WzBtn("下一步", block = true, enabled = connected && !connTestRunning && !awaitingCar, onClick = { step = 3 })
                 }
 
                 if (step == 3) {
-                    // ================= ③ 选择电压 =================
-                    WzCard(padding = 14.dp) {
-                        Text("③ 选择电压", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            VoltageLevel.entries.forEach { lv ->
-                                val selected = selectedVoltage == lv
-                                Column(
-                                    Modifier
-                                        .weight(1f).height(84.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(if (selected) Acc else Surface2)
-                                        .clickable(enabled = !connTestRunning && !awaitingCar) { selectedVoltage = lv },
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
+                    // ===== ③ 选择电压 =====
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        VoltageLevel.entries.forEach { lv ->
+                            val selected = selectedVoltage == lv
+                            Column(
+                                Modifier
+                                    .weight(1f).height(92.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (selected) Acc else CardBg)
+                                    .then(if (selected) Modifier else Modifier.border(1.dp, Line2, RoundedCornerShape(20.dp)))
+                                    .clickable(enabled = !connTestRunning && !awaitingCar) { selectedVoltage = lv },
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Row {
                                     Text(
-                                        "${lv.volts}", fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
-                                        fontFamily = Mono, color = if (selected) AccInk else Txt,
+                                        "${lv.volts}", fontSize = 32.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                                        fontFamily = Mono, color = if (selected) AccInk else Txt, modifier = Modifier.alignByBaseline(),
                                     )
                                     Text(
-                                        if (selected) "已选择" else "V 档",
-                                        fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                        color = if (selected) AccInk.copy(alpha = 0.85f) else Mut,
+                                        "V", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                        color = if (selected) AccInk.copy(alpha = 0.8f) else Mut,
+                                        modifier = Modifier.padding(start = 1.dp).alignByBaseline(),
                                     )
                                 }
+                                Text(
+                                    if (selected) "已选择" else " ",
+                                    fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                                    color = if (selected) AccInk.copy(alpha = 0.8f) else Mut,
+                                )
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        WzBtn(
-                            when {
-                                !connected -> "① 请先连接车辆"
-                                selectedVoltage == null -> "③ 请先选择电压"
-                                else -> "下一步：确认调压 · ${selectedVoltage?.volts}V"
-                            },
-                            block = true,
-                            enabled = connected && selectedVoltage != null && !connTestRunning && !awaitingCar,
-                            onClick = { step = 4 },
-                        )
                     }
+                    Spacer(Modifier.height(12.dp))
+                    WzBtn(
+                        if (selectedVoltage == null) "请选择电压" else "下一步",
+                        block = true,
+                        enabled = connected && selectedVoltage != null && !connTestRunning && !awaitingCar,
+                        onClick = { step = 4 },
+                    )
                 }
 
                 if (awaitingCar) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     WzCard(tight = true, padding = 12.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Acc)
                             Spacer(Modifier.width(8.dp))
-                            Text("指令已写入，等待车机响应… ${waitRemain}s", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
+                            Text("等待车机响应… ${waitRemain}s", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc)
                         }
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Surface2)) {
@@ -658,39 +644,28 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
 
                 if (step == 4) {
-                    // ================= ④ 确认 =================
-                    Spacer(Modifier.height(10.dp))
+                    // ===== ④ 确认 =====
                     WzCard(padding = 14.dp) {
-                        Text("④ 确认调压", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("协议方案", fontSize = 12.5.sp, color = Mut)
-                            Text(
-                                if (family == NiuProtocolFamily.RS485) "485 · ${selectedVoltage?.volts ?: "--"}V / ${currentCode.ah}Ah" else family.label,
-                                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt,
-                            )
+                        ConfirmRow("协议方案", if (scheme485) "485 配置" else "串口（一线通）")
+                        if (scheme485) {
+                            Spacer(Modifier.height(10.dp))
+                            ConfirmRow("电池容量", "${currentCode.ah} Ah")
                         }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("目标电压", fontSize = 12.5.sp, color = Mut)
-                            Text(selectedVoltage?.let { "${it.volts} V" } ?: "未选择", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc, fontFamily = Mono)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        WzWarnBox("电压须与电池一致 · 发送后等 5 秒")
                         Spacer(Modifier.height(10.dp))
+                        ConfirmRow("目标电压", selectedVoltage?.let { "${it.volts} V" } ?: "未选择", accent = true)
+                        Spacer(Modifier.height(12.dp))
+                        WzWarnBox("电压须与电池一致 · 发送后等 5 秒")
+                        Spacer(Modifier.height(12.dp))
                         WzBtn(
-                            when {
-                                !connected -> "① 请先连接车辆"
-                                selectedVoltage == null -> "③ 请先选择电压"
-                                else -> "确定调压 · ${selectedVoltage?.volts}V"
-                            },
+                            if (selectedVoltage == null) "请选择电压" else "确定调压 · ${selectedVoltage?.volts}V",
                             block = true,
                             enabled = connected && selectedVoltage != null && !connTestRunning && !awaitingCar,
                             onClick = {
                                 val lv = selectedVoltage ?: return@WzBtn
                                 pending = PendingSend(
-                                    title = "切换额定电压为 ${lv.volts}V?",
-                                    protocol = if (family == NiuProtocolFamily.RS485) "485 · ${lv.volts}V / ${currentCode.ah}Ah" else family.label,
-                                    warning = "电压须与电池一致 · 发送后等 5 秒",
+                                    title = "切换额定电压为 ${lv.volts}V？",
+                                    protocol = if (family == NiuProtocolFamily.RS485) "485 · ${currentCode.ah}Ah" else family.label,
+                                    warning = "发送后约 5 秒仪表更新，期间不拧油门",
                                     frame = {
                                         if (family == NiuProtocolFamily.RS485) {
                                             NiuFrames.buildConfig485(lv, currentCode)
@@ -702,10 +677,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 )
                             },
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            WzLink("上一步：修改电压", onClick = { step = 3 })
-                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        WzLink("上一步", onClick = { step = 3 })
                     }
                 }
             }
@@ -824,7 +799,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Text("扫描过滤", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Mut)
                         Spacer(Modifier.height(4.dp))
                         WzField(value = filterKeyword.value, onValueChange = { filterKeyword.value = it }, placeholder = "留空=全部设备；NIU=智能识别", mono = true)
-                        Text("改完回第①步点「重新扫描」生效", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                        Text("改完回「连接车机」重新扫描生效", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
 
                         Spacer(Modifier.height(10.dp))
                         Text("自定义 HEX 发送（支持空格/冒号，奇数位自动补 0）", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Mut)
@@ -888,39 +863,92 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         )
     }
 
-    // 必读弹窗:每进程首次进入自动弹出,之后点顶栏"必读"随时查看
+    // 必读弹窗：每进程首次进入自动弹出，之后点顶栏「必读」随时查看；分层排版 + 重点高亮 + 可滚动
     if (showManual) {
         androidx.compose.ui.window.Dialog(onDismissRequest = {
             showManual = false
             manualShownThisSession = true
         }) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.wenzhan.toolbox.ui.theme.CardBg).padding(16.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardBg).padding(16.dp),
             ) {
-                Text("小牛调压 · 必读", fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
-                Spacer(Modifier.height(8.dp))
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("小牛调压 · 必读", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
+                Spacer(Modifier.height(10.dp))
+                // weight + fill=false：横屏/分屏时优先保证底部「我已阅读」按钮可见，内容自身滚动
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    // 操作步骤
+                    Text("操作步骤", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Acc)
+                    Spacer(Modifier.height(8.dp))
+                    ManualStep("1", "先在官方 APP 断开车机蓝牙（必做）")
+                    Spacer(Modifier.height(7.dp))
+                    ManualStep("2", "扫描并连接车机 → 连接测试")
+                    Spacer(Modifier.height(7.dp))
+                    ManualStep("3", "选方案 / 容量 / 电压 → 确认发送")
+
+                    Spacer(Modifier.height(14.dp))
+                    // 安全警告（醒目底 + 高亮关键句）
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(WarnSoft).padding(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.WarningAmber, null, tint = Warn, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("安全警告", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Warn)
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        Text("电压档必须与电池实际电压一致", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "· 72V 电池切 60V 档：仪表可能报错误代码 11\n" +
+                                "· 60V 电池切 72V 档：仪表显示电压过低、电量条为零",
+                            fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text("车辆静止 · 电门开启 · 全程不拧油门", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Txt)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "· 调错档位改回正确档位即可恢复\n· 解除限速须遵守当地法规",
+                            fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut,
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text("免责声明", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Dim)
+                    Spacer(Modifier.height(3.dp))
                     Text(
-                        "【操作步骤】\n" +
-                            "1. 先在小牛官方 APP 断开车机蓝牙(必做,否则连不上);\n" +
-                            "2. 回到本页,等扫描出你的车机(NIU Link / NIU Link+),点连接;\n" +
-                            "3. 点「连接测试」确认双向通信正常;\n" +
-                            "4. 按向导选方案与电压档，确认发送。\n\n" +
-                            "【安全警告】\n" +
-                            "· 电池实际电压必须与目标档位一致，不匹配时仪表会异常：" +
-                            "72V 电池切 60V 档可能报错误/警告代码 11；60V 电池切 72V 档可能显示电压过低、电量条为零；\n" +
-                            "· 车辆静止、电门开启(便于观察仪表)、全程不拧油门；调错档位改回正确档位即可恢复；\n" +
-                            "· 解除限速可能违反当地法规，请仅在合规场地使用。\n\n" +
-                            "【免责声明】\n" +
-                            "本工具仅供个人学习研究,改装需自担风险并遵守当地法规;" +
-                            "切档前务必确认电池实际电压与档位一致(不匹配会报代码 11 或显示电压过低/电量条为零)," +
-                            "继续大电流骑行可能烧毁控制器。",
-                        fontSize = 12.5.sp, lineHeight = 19.sp, color = Mut,
+                        "仅供学习研究，风险自担。电压不匹配时继续大电流骑行可能烧毁控制器。",
+                        fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut,
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 WzBtn("我已阅读", block = true, onClick = { showManual = false; manualShownThisSession = true })
             }
         }
+    }
+}
+
+@Composable
+private fun ConfirmRow(label: String, value: String, accent: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.5.sp, color = Mut)
+        Text(
+            value, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            color = if (accent) Acc else Txt,
+            fontFamily = if (accent) Mono else null,
+        )
+    }
+}
+
+@Composable
+private fun ManualStep(index: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(22.dp).clip(CircleShape).background(AccSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(index, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Acc)
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Txt)
     }
 }

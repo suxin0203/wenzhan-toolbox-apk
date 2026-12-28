@@ -77,7 +77,7 @@ fun TimestampToolScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        WzAppBar(title = "时间戳工具", subtitle = "秒 / 毫秒 ↔ 日期", onBack = onBack)
+        WzAppBar(title = "时间戳工具", onBack = onBack)
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 24.dp)) {
             // ===== 当前时间戳 =====
             WzCard {

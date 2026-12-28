@@ -75,7 +75,7 @@ private fun fmtPwd(p: String): String = if (p.length == 8 && p.all(Char::isDigit
 @Composable
 fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
     val context = LocalContext.current
-    var nextIndex by remember { mutableStateOf(AppStore.nextIndex) }
+    var nextIndex by remember { mutableStateOf(((AppStore.nextIndex % 100) + 100) % 100) }
     var managerPwd by remember { mutableStateOf(AppStore.managerPassword) }
     var pwdInput by remember { mutableStateOf("") }
     var shownPwd by remember { mutableStateOf("••••••••") }

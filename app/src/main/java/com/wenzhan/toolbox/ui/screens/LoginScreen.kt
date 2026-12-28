@@ -101,7 +101,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                     Text("只允许大写字母与数字；自动转大写，最多 14 位。", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(horizontal = 3.dp))
                     Spacer(Modifier.height(18.dp))
                     WzBtn("下一步 · 短信登录", block = true, enabled = snInput.length == SN_LENGTH, onClick = {
-                        AppStore.batterySn = snInput
+                        // 仅暂存内存，登录成功后才写入 AppStore（中途退出/失败不改变已绑定编号）
                         status = ""
                         panel = 1
                     })
@@ -109,7 +109,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
 
                 1 -> {
                     // ===== 第 2 步：手机号 + 验证码 =====
-                    val sn = AppStore.batterySn
+                    val sn = snInput.ifBlank { AppStore.batterySn }
                     WzCard(flat = true, tight = true) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -146,7 +146,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                                     busy = true
                                     val r = withContext(Dispatchers.IO) { MemberClient().getSmsCode(mobile) }
                                     busy = false
-                                    status = if (r.success) { countdown = 60; "验证码已发送" } else (r.message ?: "发送失败")
+                                    status = if (r.success) { countdown = 60; "验证码已发送" } else (r.message?.takeIf { it.isNotBlank() } ?: "发送失败")
                                 }
                             },
                         )
@@ -165,13 +165,14 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                                 val r = withContext(Dispatchers.IO) { MemberClient().smsLogin(mobile, code) }
                                 busy = false
                                 if (r.success && r.token != null) {
+                                    if (snInput.length == SN_LENGTH) AppStore.batterySn = snInput
                                     AppStore.token = r.token
                                     AppStore.loginMobile = mobile
                                     RequestLog.entry("短信登录成功 token=${r.token.take(8)}… customerId=${r.customerId ?: "-"}")
                                     BatteryRepository.refresh()
                                     onLoggedIn()
                                 } else {
-                                    status = "登录失败：${r.message ?: "未知错误"}"
+                                    status = "登录失败：${r.message?.takeIf { it.isNotBlank() } ?: "未知错误"}"
                                 }
                             }
                         },
@@ -210,7 +211,11 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                     })
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        WzLink("返回短信登录", onClick = { panel = 1; status = "" })
+                        WzLink("返回短信登录", onClick = {
+                            status = ""
+                            // 尚未绑定编号时回第 1 步填编号，而不是直接进第 2 步
+                            panel = if (snInput.ifBlank { AppStore.batterySn }.length == SN_LENGTH) 1 else 0
+                        })
                     }
                 }
             }

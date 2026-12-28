@@ -59,6 +59,7 @@ fun Base64ToolScreen(onBack: () -> Unit) {
             Base64.encodeToString(input.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         }.getOrElse { "" }
         mode = "编码"
+        copied = false
         msg = if (output.isEmpty()) "编码失败" else "已编码 ${input.length} 字符 → ${output.length} 字符"
     }
 
@@ -71,20 +72,41 @@ fun Base64ToolScreen(onBack: () -> Unit) {
         if (!alphabetOk) {
             output = ""
             mode = "解码"
+            copied = false
             msg = "解码失败：输入包含非 Base64 字符"
             return
         }
-        // 审查 P1-2:标准失败后再试 URL-Safe 变体(JWT/部分 API 常见),与说明文案一致
-        val r = runCatching {
-            String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
-        }.recoverCatching {
-            String(
-                Base64.decode(cleaned, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
-                Charsets.UTF_8,
-            )
+        if (cleaned.none { it != '=' }) {
+            output = ""
+            mode = "解码"
+            copied = false
+            msg = "解码失败：不是合法的 Base64 内容"
+            return
+        }
+        // 含 -/_ 时直接用 URL-Safe 解码器（安卓 DEFAULT 解码器会静默跳过非法字符，标准失败再回退的写法对 URL-Safe 无效）
+        val urlSafe = cleaned.any { it == '-' || it == '_' }
+        val r = if (urlSafe) {
+            runCatching {
+                String(Base64.decode(cleaned, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
+            }.recoverCatching {
+                String(
+                    Base64.decode(cleaned, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
+                    Charsets.UTF_8,
+                )
+            }
+        } else {
+            runCatching {
+                String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
+            }.recoverCatching {
+                String(
+                    Base64.decode(cleaned, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
+                    Charsets.UTF_8,
+                )
+            }
         }
         output = r.getOrDefault("")
         mode = "解码"
+        copied = false
         msg = if (r.isSuccess) "已解码 ${input.length} 字符 → ${output.length} 字符"
         else "解码失败：不是合法的 Base64 内容"
     }
@@ -104,7 +126,13 @@ fun Base64ToolScreen(onBack: () -> Unit) {
                 WzLabel("输入")
                 WzField(
                     value = input,
-                    onValueChange = { input = it; msg = "" },
+                    onValueChange = {
+                        input = it
+                        msg = ""
+                        output = ""
+                        mode = ""
+                        copied = false
+                    },
                     placeholder = "要编码的文本，或要解码的 Base64 内容",
                     singleLine = false, mono = true, minHeight = 108.dp,
                 )

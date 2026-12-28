@@ -3,11 +3,11 @@ package com.wenzhan.toolbox.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.wenzhan.toolbox.R
 import com.wenzhan.toolbox.core.blebattery.BatteryBleScanner
@@ -62,6 +62,12 @@ class BatteryBleWidgetProvider : AppWidgetProvider() {
 
 object BleWidget {
 
+    private const val COL_TEXT = 0xFFEEF2F7.toInt()
+    private const val COL_MUTED = 0xFF8B94A6.toInt()
+    private const val COL_ACCENT = 0xFF35D9B8.toInt()
+    private const val COL_WARN = 0xFFF0B04D.toInt()
+    private const val COL_BAD = 0xFFF0726D.toInt()
+
     /** 最近一次扫描结果（内存缓存 + 落盘，跨进程可用）。 */
     private data class Last(
         val soc: Int?,
@@ -72,7 +78,8 @@ object BleWidget {
     @Volatile
     private var last: Last? = null
 
-    private val TIME_FMT = SimpleDateFormat("HH:mm", Locale.CHINA)
+    private fun formatTime(timeMs: Long): String =
+        SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(timeMs))
 
     private fun maskCode(code: String): String =
         if (code.length > 8) code.take(3) + "****" + code.takeLast(3) else code
@@ -110,9 +117,14 @@ object BleWidget {
         val ids = mgr.getAppWidgetIds(ComponentName(context, BatteryBleWidgetProvider::class.java))
         for (id in ids) {
             val rv = RemoteViews(context.packageName, layoutFor(mgr, id))
-            rv.setTextViewText(R.id.ble_soc, "--%")
-            rv.setTextColor(R.id.ble_soc, if (isError) 0xFFF0726D.toInt() else 0xFF35D9B8.toInt())
+            val color = if (isError) COL_BAD else COL_ACCENT
+            rv.setTextViewText(R.id.ble_soc, "--")
+            rv.setTextViewText(R.id.ble_soc_unit, "%")
+            rv.setTextColor(R.id.ble_soc, color)
+            rv.setTextColor(R.id.ble_soc_unit, color)
+            rv.setViewVisibility(R.id.ble_badge, View.GONE)
             rv.setTextViewText(R.id.ble_sub, sub)
+            rv.setTextColor(R.id.ble_sub, if (isError) COL_BAD else COL_TEXT)
             rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(context))
             rv.setOnClickPendingIntent(R.id.ble_refresh, scanIntent(context))
             mgr.updateAppWidget(id, rv)
@@ -121,23 +133,29 @@ object BleWidget {
 
     private fun buildViews(ctx: Context, layout: Int): RemoteViews {
         val rv = RemoteViews(ctx.packageName, layout)
-        val okColor = 0xFF35D9B8.toInt()
-        val midColor = 0xFFF0B04D.toInt()
-        val badColor = 0xFFF0726D.toInt()
         val l = last
         if (l != null && l.soc != null) {
-            rv.setTextViewText(R.id.ble_soc, "${l.soc}%")
-            rv.setTextColor(R.id.ble_soc, when {
-                l.soc < 20 -> badColor
-                l.soc <= 30 -> midColor
-                else -> okColor
-            })
-            val codePart = l.code?.let { maskCode(it) + " · " } ?: ""
-            rv.setTextViewText(R.id.ble_sub, "${codePart}扫描于 ${TIME_FMT.format(Date(l.timeMs))}")
+            rv.setTextViewText(R.id.ble_soc, l.soc.toString())
+            rv.setTextViewText(R.id.ble_soc_unit, "%")
+            val socColor = when {
+                l.soc < 20 -> COL_BAD
+                l.soc <= 30 -> COL_WARN
+                else -> COL_ACCENT
+            }
+            rv.setTextColor(R.id.ble_soc, socColor)
+            rv.setTextColor(R.id.ble_soc_unit, socColor)
+            rv.setViewVisibility(R.id.ble_badge, View.VISIBLE)
+            val codePart = l.code?.takeIf { it.isNotBlank() }?.let { maskCode(it) + " · " } ?: ""
+            rv.setTextViewText(R.id.ble_sub, "${codePart}扫描于 ${formatTime(l.timeMs)}")
+            rv.setTextColor(R.id.ble_sub, COL_TEXT)
         } else {
-            rv.setTextViewText(R.id.ble_soc, "--%")
-            rv.setTextColor(R.id.ble_soc, okColor)
+            rv.setTextViewText(R.id.ble_soc, "--")
+            rv.setTextViewText(R.id.ble_soc_unit, "%")
+            rv.setTextColor(R.id.ble_soc, COL_MUTED)
+            rv.setTextColor(R.id.ble_soc_unit, COL_MUTED)
+            rv.setViewVisibility(R.id.ble_badge, View.GONE)
             rv.setTextViewText(R.id.ble_sub, "蓝牙电显 · 点右上角扫描")
+            rv.setTextColor(R.id.ble_sub, COL_TEXT)
         }
         rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(ctx))
         rv.setOnClickPendingIntent(R.id.ble_refresh, scanIntent(ctx))

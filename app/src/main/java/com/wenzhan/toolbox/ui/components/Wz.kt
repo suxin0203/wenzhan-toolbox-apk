@@ -496,9 +496,11 @@ fun WzDialog(
     dismissText: String? = "取消",
     body: String? = null,
     confirmEnabled: Boolean = true,
+    // 点外部/返回键时的回调（默认与 onDismiss 相同）；可用于区分「取消」与「清除」按钮语义
+    onDismissRequest: (() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismissRequest ?: onDismiss) {
         Column(
             Modifier.fillMaxWidth().shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(CardBg).padding(16.dp),
         ) {

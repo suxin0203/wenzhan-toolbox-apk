@@ -101,7 +101,8 @@ fun AboutScreen(onBack: () -> Unit) {
                         val intent = context.packageManager.getLaunchIntentForPackage("com.tencent.mm")
                         if (intent != null) {
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(intent)
+                            runCatching { context.startActivity(intent) }
+                                .onFailure { Toast.makeText(context, "打开微信失败", Toast.LENGTH_SHORT).show() }
                         } else {
                             Toast.makeText(context, "未安装微信", Toast.LENGTH_SHORT).show()
                         }

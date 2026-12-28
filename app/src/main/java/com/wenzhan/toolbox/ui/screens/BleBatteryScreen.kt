@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -143,8 +144,8 @@ fun BleBatteryContent() {
                         "导出时间=${TIME_FMT.format(Date())}\n----------------------------------------\n"
                     os.write(BatteryBleLog.exportText(header).toByteArray(Charsets.UTF_8))
                 }
-                message = "日志已导出"
-            }
+            }.onSuccess { message = "日志已导出" }
+                .onFailure { message = "导出失败：${it.message}" }
         }
     }
 
@@ -155,11 +156,25 @@ fun BleBatteryContent() {
             grants[Manifest.permission.BLUETOOTH_CONNECT] == true
         if (ok) {
             BatteryBleLog.i("PERMISSION", "蓝牙权限已授予")
-            scanner.start()?.let { message = it }
+            scanner.start()?.let { message = it } ?: run { message = "自动扫描中…" }
         } else {
             BatteryBleLog.e("PERMISSION", "用户拒绝蓝牙权限")
             message = "需要「附近的设备」权限才能扫描电池广播"
         }
+    }
+
+    /** 统一扫描入口：权限缺失先申请，蓝牙未开给出提示，启动成功立刻回显状态。 */
+    fun startScanWithFeedback() {
+        if (!scanner.permissionsOk()) {
+            BatteryBleLog.w("PERMISSION", "缺少蓝牙权限,发起运行时申请")
+            permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
+            return
+        }
+        if (!scanner.bluetoothOn()) {
+            message = "请先打开系统蓝牙"
+            return
+        }
+        scanner.start()?.let { message = it } ?: run { message = "自动扫描中…" }
     }
 
     fun unbind(c: String) {
@@ -187,19 +202,23 @@ fun BleBatteryContent() {
     // 进入页面自动扫描；离开页面自动停止（DisposableEffect）
     LaunchedEffect(Unit) {
         BatteryBleLog.i("PAGE_OPEN", "进入蓝牙电显页")
-        if (!scanner.permissionsOk()) {
-            permLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT))
-        } else if (!scanner.bluetoothOn()) {
-            message = "请先打开系统蓝牙"
-        } else {
-            scanner.start()?.let { message = it } ?: run { message = "自动扫描中…" }
-        }
+        startScanWithFeedback()
     }
-    // 顶栏刷新：重启扫描
+    // 顶栏刷新：重启扫描（仅响应进入页面后的新触发，避免重进页面时被历史 tick 重新拉起）
+    var handledRefreshTick by remember { mutableIntStateOf(refreshTick) }
     LaunchedEffect(refreshTick) {
-        if (refreshTick > 0 && scanner.permissionsOk() && scanner.bluetoothOn()) {
-            scanner.stop()
-            scanner.start()?.let { message = it }
+        if (refreshTick == handledRefreshTick) return@LaunchedEffect
+        handledRefreshTick = refreshTick
+        scanner.stop()
+        startScanWithFeedback()
+    }
+    // 高级与诊断页：日志会随扫描/探测持续追加，进入该页期间每秒刷新一次视图
+    LaunchedEffect(showAdv) {
+        if (showAdv) {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                logTick++
+            }
         }
     }
     LaunchedEffect(Unit) {
@@ -272,7 +291,7 @@ fun BleBatteryContent() {
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Acc,
                     modifier = Modifier.clickable {
                         if (scanning) { scanner.stop(); message = "已停止扫描" }
-                        else scanner.start()?.let { message = it } ?: run { message = "开始扫描…" }
+                        else startScanWithFeedback()
                     }.padding(vertical = 2.dp),
                 )
             })
@@ -433,8 +452,13 @@ fun BleBatteryContent() {
             GattProbeClient.Phase.DONE -> "已完成"
             GattProbeClient.Phase.FAILED -> "失败"
         }
-        val probeTarget = unbound.firstOrNull { it.soc == null }?.mac
-            ?: bound.mapNotNull { b -> batteryEvents.filter { it.code!!.uppercase() == b.code!!.uppercase() }.maxByOrNull { it.rssi }?.mac }.firstOrNull()
+        // 探测目标：优先选附近「仅编号广播」的未绑定电池（不受筛选影响），否则回退到已绑定电池中最强信号者
+        val probeTarget = batteryEvents
+            .filter { it.soc == null && !codes.contains(it.code!!.uppercase()) }
+            .maxByOrNull { it.rssi }?.mac
+            ?: codes.firstNotNullOfOrNull { c ->
+                batteryEvents.filter { it.code!!.uppercase() == c }.maxByOrNull { it.rssi }?.mac
+            }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
             WzAppBar(
                 title = "高级与诊断", subtitle = "低频 · 只读调查", onBack = { showAdv = false },
@@ -572,6 +596,8 @@ fun BleBatteryContent() {
             onConfirm = { socFilterText = draft; showFilterDialog = false },
             dismissText = "清除",
             onDismiss = { socFilterText = ""; showFilterDialog = false },
+            // 点外部/返回键仅关闭弹窗（保留原筛选），不清掉已应用的筛选值
+            onDismissRequest = { showFilterDialog = false },
         ) {
             WzField(
                 value = draft,

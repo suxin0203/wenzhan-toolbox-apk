@@ -144,6 +144,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     var awaitingCar by remember { mutableStateOf(false) } // 发送后等待车机响应(固定 5 秒)
     var waitRemain by remember { mutableIntStateOf(5) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
+    var hadReady by remember { mutableStateOf(false) } // 本连接是否曾就绪（区分连接失败与中途断开）
 
     // ---- 方案:一(485,主流) / 二(串口,一线通) ----
     var scheme485 by remember { mutableStateOf(true) } // 默认方案一(485),无效再换方案二
@@ -273,45 +274,61 @@ fun NiuVoltScreen(onBack: () -> Unit) {
         }
     }
 
-    fun sendFrame(frame: ByteArray, waitForCar: Boolean = false) {
+    fun sendFrame(frame: ByteArray, waitForCar: Boolean = false): Boolean {
+        // 等待车机响应期间禁止任何重复/并发发送（含双击确认、工程模式按钮）
+        if (awaitingCar) {
+            message = "等待车机响应中，请稍候再发送"
+            return false
+        }
+        if (waitForCar) {
+            awaitingCar = true
+            waitRemain = 5
+        }
         scope.launch {
-            message = ""
-            // 重发:次数/间隔可调(教程"不行就多重复操作几次")
-            val times = repeatCount.toIntOrNull()?.coerceIn(1, 20) ?: 1
-            val gap = repeatInterval.toLongOrNull()?.coerceIn(0, 5000) ?: 300L
-            NiuBleLog.i(
-                "UI_SEND",
-                "发起发送 ${NiuFrameParser.describe(frame)} 次数=$times 间隔=${gap}ms " +
-                    "scheme=${if (scheme485) "方案一(485)" else "方案二(串口)"} family=$family",
-            )
-            repeat(times) { i ->
-                if (i > 0) delay(gap)
-                addLog(
-                    sent = true,
-                    text = NiuFrameParser.describe(frame) + if (times > 1) " (${i + 1}/$times)" else "",
-                    hex = HexCodec.toHex(frame),
+            try {
+                message = ""
+                // 重发:次数/间隔可调(教程"不行就多重复操作几次")
+                val times = repeatCount.toIntOrNull()?.coerceIn(1, 20) ?: 1
+                val gap = repeatInterval.toLongOrNull()?.coerceIn(0, 5000) ?: 300L
+                NiuBleLog.i(
+                    "UI_SEND",
+                    "发起发送 ${NiuFrameParser.describe(frame)} 次数=$times 间隔=${gap}ms " +
+                        "scheme=${if (scheme485) "方案一(485)" else "方案二(串口)"} family=$family",
                 )
-                val r = client.write(frame)
-                if (r.isFailure) {
-                    message = "发送失败:${r.exceptionOrNull()?.message}"
+                repeat(times) { i ->
+                    if (i > 0) delay(gap)
+                    addLog(
+                        sent = true,
+                        text = NiuFrameParser.describe(frame) + if (times > 1) " (${i + 1}/$times)" else "",
+                        hex = HexCodec.toHex(frame),
+                    )
+                    val r = client.write(frame)
+                    if (r.isFailure) {
+                        message = "发送失败:${r.exceptionOrNull()?.message}"
+                        return@launch
+                    }
+                }
+                if (!waitForCar) {
+                    // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
+                    message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
                     return@launch
                 }
+                // 电压档:固定 5 秒等待期(车机约 5~10 秒才更新仪表),避免"点了没反应"的错觉
+                message = "指令已写入,等待车机响应…"
+                for (i in 5 downTo 1) {
+                    if (client.state.value == BleConnState.DISCONNECTED) {
+                        message = "连接已断开，请重新连接"
+                        return@launch
+                    }
+                    waitRemain = i
+                    delay(1000)
+                }
+                message = "等待完成。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+            } finally {
+                if (waitForCar) awaitingCar = false
             }
-            if (!waitForCar) {
-                // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
-                message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
-                return@launch
-            }
-            // 电压档:固定 5 秒等待期(车机约 5~10 秒才更新仪表),避免"点了没反应"的错觉
-            message = "指令已写入,等待车机响应…"
-            awaitingCar = true
-            for (i in 5 downTo 1) {
-                waitRemain = i
-                delay(1000)
-            }
-            awaitingCar = false
-            message = "等待完成。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
         }
+        return true
     }
 
     /** 连接测试:发一对可逆的仪表 25 码指令(解除→恢复),验证写入链路且不影响骑行。 */
@@ -350,14 +367,32 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     }
     autoRescan = { startScan() }
 
-    // 收集连接事件:错误原因/被动断开要在页面上可见
+    // 收集连接状态/事件:错误原因/被动断开要在页面上可见
     LaunchedEffect(Unit) {
+        launch {
+            client.state.collect { st ->
+                if (st == BleConnState.SERVICE_DISCOVERED) hadReady = true
+            }
+        }
         client.events.collect { e ->
             when (e) {
                 is BleEvent.Error -> message = e.message
-                BleEvent.Disconnected -> message = "已断开连接"
+                BleEvent.Disconnected -> {
+                    // 仅对本会话真正就绪过的连接提示断开并退回第 1 步，避免覆盖连接失败的具体原因
+                    if (hadReady) {
+                        message = "已断开连接"
+                        connTestResult = ""
+                        if (step > 1) step = 1
+                        hadReady = false
+                    }
+                }
             }
         }
+    }
+
+    // 必读弹窗每进程只自动弹一次：展示即记位，避免未关闭就离开页面导致下次重复弹出
+    LaunchedEffect(Unit) {
+        if (showManual) manualShownThisSession = true
     }
 
     // 过滤词变化时清空设备列表,按新词重新筛选
@@ -368,7 +403,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
     // 离开页面:停止扫描并断开(真机接入后这里是释放 GATT 句柄的关键路径)
     DisposableEffect(Unit) {
         NiuBleLog.i("PAGE_OPEN", "进入小牛调压页")
-        ensureBtPermission()
+        // 权限申请统一由下方 LaunchedEffect 的 startScan() 发起，避免两处同时 launch 权限弹窗
         onDispose {
             scanJob?.cancel()
             NiuBleLog.i("PAGE_CLOSE", "离开/切换模式,自动断开并停止扫描")
@@ -503,7 +538,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     WzBtn(
                         if (connected) "下一步：选择方案" else "① 请先连接车辆",
                         block = true, enabled = connected,
-                        onClick = { step = 2 },
+                        onClick = { step = 2; message = "" },
                     )
                 }
 
@@ -518,6 +553,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             )
                             WzLink("更换 ›", onClick = { step = 1 })
                         }
+                    }
+                    // 发送失败/等待结束/断连等反馈在步骤 2~4 也要可见
+                    if (message.isNotEmpty()) {
+                        Text(message, fontSize = 12.sp, color = Warn, modifier = Modifier.padding(top = 6.dp))
                     }
                     Spacer(Modifier.height(10.dp))
                 }
@@ -546,7 +585,12 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        WzBtn("下一步：选择电压", block = true, enabled = connected, onClick = { step = 3 })
+                        WzBtn(
+                            if (connected) "下一步：选择电压" else "① 请先连接车辆",
+                            block = true,
+                            enabled = connected && !connTestRunning && !awaitingCar,
+                            onClick = { step = 3 },
+                        )
                     }
                 }
 
@@ -581,9 +625,13 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                         Spacer(Modifier.height(14.dp))
                         WzBtn(
-                            if (selectedVoltage == null) "③ 请先选择电压" else "下一步：确认调压 · ${selectedVoltage?.volts}V",
+                            when {
+                                !connected -> "① 请先连接车辆"
+                                selectedVoltage == null -> "③ 请先选择电压"
+                                else -> "下一步：确认调压 · ${selectedVoltage?.volts}V"
+                            },
                             block = true,
-                            enabled = selectedVoltage != null && !connTestRunning && !awaitingCar,
+                            enabled = connected && selectedVoltage != null && !connTestRunning && !awaitingCar,
                             onClick = { step = 4 },
                         )
                     }
@@ -770,7 +818,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Text("扫描过滤", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Mut)
                         Spacer(Modifier.height(4.dp))
                         WzField(value = filterKeyword.value, onValueChange = { filterKeyword.value = it }, placeholder = "留空=全部设备；NIU=智能识别", mono = true)
-                        Text("改完点上方「停止扫描」再扫一次生效", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                        Text("改完回第①步点「重新扫描」生效", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
 
                         Spacer(Modifier.height(10.dp))
                         Text("自定义 HEX 发送（支持空格/冒号，奇数位自动补 0）", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Mut)
@@ -787,8 +835,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 enabled = connected && customHex.isNotBlank() && !connTestRunning,
                                 onClick = {
                                     try {
-                                        sendFrame(HexCodec.fromHex(customHex))
-                                        customMsg = "已发送"
+                                        val frame = HexCodec.fromHex(customHex)
+                                        customMsg = if (sendFrame(frame)) "已发送" else ""
                                     } catch (e: Exception) {
                                         customMsg = "格式错误:${e.message}"
                                     }
@@ -825,7 +873,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
             onConfirm = {
                 val action = p
                 pending = null
-                selectedVoltage = action.voltage
+                // 仅电压档指令才同步选中电压，避免工程模式的其他指令把已选电压清空
+                if (action.voltage != null) selectedVoltage = action.voltage
                 sendFrame(action.frame(), waitForCar = action.voltage != null)
             },
             dismissText = "取消",

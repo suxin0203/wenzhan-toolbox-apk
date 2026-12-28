@@ -6,7 +6,8 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_ble"
-    android:previewLayout="@layout/widget_ble_large"
+    android:previewLayout="@layout/widget_ble_preview"
+    android:previewImage="@drawable/widget_preview_ble"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/ble_widget_desc" />

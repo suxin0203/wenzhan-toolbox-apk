@@ -81,8 +81,11 @@ fun UpdateStateContent(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WzBtn("稍后", onClick = onDismiss, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
-                WzBtn("下载更新包", onClick = onDownload, modifier = Modifier.weight(2f))
+                // 强制更新（minor 版本升级）不可稍后关闭，不提供“稍后”按钮
+                if (!s.forceUpdate) {
+                    WzBtn("稍后", onClick = onDismiss, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
+                }
+                WzBtn("下载更新包", onClick = onDownload, modifier = Modifier.weight(if (s.forceUpdate) 1f else 2f))
             }
         }
 

@@ -230,6 +230,7 @@ fun SettingsScreen(
                         onDownload = { UpdateManager.download(context) },
                         onRetryDownload = { UpdateManager.retryDownload(context) },
                         onInstall = { UpdateManager.install(context) },
+                        onDismiss = { showUpdateSheet = false },
                     )
                 } else {
                     WzBtn("检查更新", onClick = { UpdateManager.check() }, block = true)

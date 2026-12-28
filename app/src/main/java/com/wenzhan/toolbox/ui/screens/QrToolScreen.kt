@@ -78,16 +78,22 @@ fun QrToolScreen(onBack: () -> Unit) {
 
     // 相册选图识别（Photo Picker，无需权限）
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            val bmp = context.contentResolver.openInputStream(it)?.use { ins ->
-                BitmapFactory.decodeStream(ins)
-            }
-            val text = bmp?.let { QrTool.decodeBitmap(it) }
-            if (text != null) {
-                scanResult = text
-                message = ""
-            } else {
-                message = "未在图片中识别到二维码"
+        uri?.let { u ->
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bmp = context.contentResolver.openInputStream(u)?.use { ins ->
+                            BitmapFactory.decodeStream(ins)
+                        }
+                        bmp?.let { QrTool.decodeBitmap(it) }
+                    }.getOrNull()
+                }
+                if (text != null) {
+                    scanResult = text
+                    message = ""
+                } else {
+                    message = "未在图片中识别到二维码"
+                }
             }
         }
     }
@@ -99,7 +105,7 @@ fun QrToolScreen(onBack: () -> Unit) {
     }
 
     fun generate() {
-        if (input.isBlank()) { qrError = "请输入内容"; return }
+        if (input.isBlank()) { qrError = "请输入内容"; qr = null; return }
         qrError = ""
         scope.launch {
             val bmp = withContext(Dispatchers.Default) {
@@ -113,7 +119,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                     }
                 } catch (t: Throwable) { null }
             }
-            if (bmp == null) qrError = "内容过长，生成失败"
+            if (bmp == null) { qrError = "内容过长，生成失败"; qr = null }
             else { qr = bmp; message = "" }
         }
     }
@@ -147,7 +153,7 @@ fun QrToolScreen(onBack: () -> Unit) {
                 WzLabel("文本内容")
                 WzField(
                     value = input,
-                    onValueChange = { input = it },
+                    onValueChange = { input = it; qrError = ""; qr = null },
                     placeholder = "输入文本 / 网址 / 密码",
                     singleLine = false, minHeight = 64.dp,
                 )

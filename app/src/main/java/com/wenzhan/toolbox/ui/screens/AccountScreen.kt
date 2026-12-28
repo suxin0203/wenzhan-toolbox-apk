@@ -151,7 +151,11 @@ fun AccountScreen(onBack: () -> Unit, onOpenLogin: (Boolean) -> Unit = {}) {
                     WzKV("自动刷新", "${intervalText.ifBlank { "60" }} 秒", mono = true)
                 }
                 if (savedHint.isNotEmpty()) {
-                    Text("✓ $savedHint", color = Acc, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
+                    Text(
+                        (if (savedHint == "已保存") "✓ " else "") + savedHint,
+                        color = if (savedHint == "已保存") Acc else com.wenzhan.toolbox.ui.theme.Bad,
+                        fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+                    )
                 }
                 Spacer(Modifier.height(14.dp))
                 WzBtn("保存设置", onClick = { showSaveConfirm = true }, block = true)
@@ -165,11 +169,16 @@ fun AccountScreen(onBack: () -> Unit, onOpenLogin: (Boolean) -> Unit = {}) {
             body = "电池编号：${sn.ifBlank { "（空）" }}\n刷新间隔：${intervalText.ifBlank { "60" }} 秒",
             confirmText = "确认",
             onConfirm = {
-                if (sn.isBlank()) {
+                val trimmedSn = sn.trim()
+                if (trimmedSn.isEmpty()) {
                     savedHint = "编号不能为空"
                 } else {
-                    AppStore.batterySn = sn.trim()
-                    intervalText.toIntOrNull()?.let { AppStore.intervalSec = it.coerceIn(15, 3600) }
+                    AppStore.batterySn = trimmedSn
+                    sn = trimmedSn
+                    // 间隔收敛到 15..3600，并把收敛后的值回写输入框（留空按 60 秒保存）
+                    val sec = (intervalText.toIntOrNull() ?: 60).coerceIn(15, 3600)
+                    AppStore.intervalSec = sec
+                    intervalText = sec.toString()
                     savedHint = "已保存"
                     BatteryRepository.refresh()
                 }

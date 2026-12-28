@@ -89,7 +89,7 @@ fun BatteryDetailScreen(onBack: () -> Unit, initialTab: Int = 0) {
     val state by BatteryRepository.state.collectAsStateWithLifecycle()
     val snap = state.snapshot
     val tokenSet = remember { AppStore.token.isNotEmpty() }
-    var tab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var tab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
 
     val diff = snap?.diffMv ?: 0
     val diffTone = when {
@@ -187,7 +187,7 @@ private fun OverviewContent(snap: BatteryRepository.Snapshot) {
             ) {
                 snap.cells.forEach { v ->
                     val frac = 0.18f + 0.82f * ((v - min).toFloat() / range)
-                    val low = v == min
+                    val low = v == min && max > min
                     Box(
                         Modifier.weight(1f).fillMaxHeight(frac)
                             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 1.dp, bottomEnd = 1.dp))
@@ -263,14 +263,17 @@ private fun OverviewContent(snap: BatteryRepository.Snapshot) {
     }
 
     // ===== 上次定位 =====
-    snap.lng?.let { lng ->
+    // 接口缺字段/返回 null 时会解析成 NaN 或 0.0，这类无效坐标不展示定位卡
+    val locLng = snap.lng?.takeIf { it.isFinite() && it != 0.0 }
+    val locLat = snap.lat?.takeIf { it.isFinite() && it != 0.0 }
+    if (locLng != null) {
         val context = LocalContext.current
         var locCopied by remember { mutableStateOf(false) }
         LaunchedEffect(locCopied) {
             if (locCopied) { kotlinx.coroutines.delay(2000); locCopied = false }
         }
-        val coordText = snap.lat?.let { BatteryFormat.coordText(lng, it) }
-            ?: String.format(Locale.US, "%.6f", lng)
+        val coordText = if (locLat != null) BatteryFormat.coordText(locLng, locLat)
+            else String.format(Locale.US, "%.6f", locLng)
         WzCard(tight = true, padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -529,6 +532,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
             onConfirm = {
                 showMosConfirm = null
                 scope.launch {
+                    val prev = mosOn
                     mosBusy = true
                     mosMsgOk = true
                     mosMsg = "任务处理中…"
@@ -537,8 +541,12 @@ private fun BatteryControlCard(mosFromSnapshot: Int?) {
                     mosBusy = false
                     mosMsg = r.message
                     mosMsgOk = r.ok || r.message.contains("任务已提交")
-                    if (r.ok) lastAction = "MOS ${if (target) "开启" else "关闭"}"
-                    if (!r.ok) BatteryRepository.refresh() // 失败时刷新回真实状态
+                    if (r.ok) {
+                        lastAction = "MOS ${if (target) "开启" else "关闭"}"
+                    } else {
+                        mosOn = prev // 失败回滚乐观状态，避免快照未变时 LaunchedEffect 不重跑而残留错误开关态
+                        BatteryRepository.refresh() // 失败时刷新回真实状态
+                    }
                 }
             },
             onDismiss = { showMosConfirm = null },

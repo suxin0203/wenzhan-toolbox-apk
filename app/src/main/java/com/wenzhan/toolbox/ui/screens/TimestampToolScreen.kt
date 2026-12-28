@@ -71,11 +71,9 @@ fun TimestampToolScreen(onBack: () -> Unit) {
         if (copiedNow) { delay(2000); copiedNow = false }
     }
 
-    fun copy(text: String, what: String, toDateMsg: Boolean = false) {
+    fun copyText(text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("ts", text))
-        // 审查 P2-8:复制反馈写进所属分区,不再串区
-        if (toDateMsg) dateMsg = "$what 已复制" else tsMsg = "$what 已复制"
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -87,7 +85,7 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                     Text("当前时间戳（毫秒）", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Mut, modifier = Modifier.weight(1f))
                     WzBtn(
                         if (copiedNow) "✓ 已复制" else "复制",
-                        onClick = { copy(nowMs.toString(), "当前时间戳"); copiedNow = true },
+                        onClick = { copyText(nowMs.toString()); copiedNow = true },
                         small = true, kind = WzBtnKind.Line,
                     )
                 }
@@ -103,7 +101,11 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WzField(
                         value = tsInput,
-                        onValueChange = { tsInput = it.filter(Char::isDigit).take(16) },
+                        onValueChange = { raw ->
+                            tsInput = raw.filter(Char::isDigit).take(16)
+                            tsMsg = ""
+                            tsResult = ""
+                        },
                         placeholder = "10 位秒 / 13 位毫秒",
                         modifier = Modifier.weight(1f), mono = true, keyboardType = KeyboardType.Number,
                     )
@@ -123,14 +125,14 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                 if (tsResult.isNotEmpty()) {
                     Text(
                         tsResult, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = Mono,
-                        modifier = Modifier.fillMaxWidth().clickable { copy(tsResult, "解析结果") }.padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { copyText(tsResult); tsMsg = "解析结果 已复制" }.padding(vertical = 2.dp),
                     )
                     Text("点按即复制", fontSize = 11.5.sp, color = Dim)
                 } else {
                     Text("结果会显示在这里，点按即复制", fontSize = 11.5.sp, color = Dim)
                 }
                 if (tsMsg.isNotEmpty()) {
-                    Text(tsMsg, fontSize = 12.sp, color = Warn, modifier = Modifier.padding(top = 4.dp))
+                    Text(tsMsg, fontSize = 12.sp, color = if (tsMsg.contains("已复制")) Acc else Warn, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -141,7 +143,7 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WzField(
                         value = dateInput,
-                        onValueChange = { dateInput = it },
+                        onValueChange = { dateInput = it; dateMsg = ""; dateResult = "" },
                         placeholder = "yyyy-MM-dd HH:mm:ss",
                         modifier = Modifier.weight(1f), mono = true,
                     )
@@ -165,7 +167,7 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                 if (dateResult.isNotEmpty()) {
                     Text(
                         "$dateResult ms", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = Mono,
-                        modifier = Modifier.fillMaxWidth().clickable { copy(dateResult, "转换结果") }.padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { copyText(dateResult); dateMsg = "转换结果 已复制" }.padding(vertical = 2.dp),
                     )
                     Text("点按即复制", fontSize = 11.5.sp, color = Dim)
                 } else {

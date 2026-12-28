@@ -125,6 +125,11 @@ private var sessionShownPopupId: String? = null
 // 会话级升级弹窗标记：每次冷启动（新进程）都重新弹升级提醒
 private var sessionUpgradeShown = false
 
+// 会话级更新弹窗「稍后」状态（按版本名记录；切 tab 重建 composition 不丢失，冷启动重置）
+private var sessionUpdateDismissedVersion: String? = null
+// 会话级强制更新标记（下载/安装期间 UpdateState 类型已不再是 Available，仍需保持强制）
+private var sessionForcedUpdate = false
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenNiu: () -> Unit = {}, onOpenWidget: () -> Unit = {}, onOpenControl: () -> Unit = onOpenDetail, onOpenLogin: (Boolean) -> Unit = {}) {
@@ -414,8 +419,13 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
 
     // v0.8.x 应用内更新：启动静默检查 GitHub Releases，发现新版弹出内嵌更新面板（设置页同款）
     val updateState by com.wenzhan.toolbox.core.update.UpdateManager.state.collectAsStateWithLifecycle()
-    var autoUpdateDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { com.wenzhan.toolbox.core.update.UpdateManager.check() }
+    var autoUpdateDismissedVersion by remember { mutableStateOf(sessionUpdateDismissedVersion) }
+    LaunchedEffect(Unit) {
+        // 仅进程内首次（Idle）自动检查；切 tab 回来不再重复检查/重弹已稍后的更新
+        if (com.wenzhan.toolbox.core.update.UpdateManager.state.value is com.wenzhan.toolbox.core.update.UpdateManager.State.Idle) {
+            com.wenzhan.toolbox.core.update.UpdateManager.check()
+        }
+    }
     val ctxForUpdate = androidx.compose.ui.platform.LocalContext.current
 
     // v0.8.x 强制更新规则:第二位数更大(minor)必须更新——不可关闭,直至完成安装;patch 更新可稍后
@@ -423,12 +433,30 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
     val updateInFlight = updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.Downloading ||
         updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.DownloadFailed ||
         updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.InstallReady
-    val updateForced = activeUpdate?.forceUpdate == true
-    val showUpdateDialog = activeUpdate != null && (updateForced || !autoUpdateDismissed || updateInFlight)
+    LaunchedEffect(activeUpdate) {
+        if (activeUpdate?.forceUpdate == true) sessionForcedUpdate = true
+    }
+    LaunchedEffect(updateState) {
+        if (updateState is com.wenzhan.toolbox.core.update.UpdateManager.State.UpToDate) sessionForcedUpdate = false
+    }
+    val updateForced = activeUpdate?.forceUpdate == true || (sessionForcedUpdate && updateInFlight)
+    val showUpdateDialog = when {
+        updateForced -> activeUpdate != null || updateInFlight
+        activeUpdate != null -> autoUpdateDismissedVersion != activeUpdate.versionName
+        updateInFlight -> autoUpdateDismissedVersion == null
+        else -> false
+    }
+    fun dismissUpdateDialog() {
+        if (!updateForced) {
+            val v = activeUpdate?.versionName ?: ""
+            autoUpdateDismissedVersion = v
+            sessionUpdateDismissedVersion = v
+        }
+    }
     if (showUpdateDialog) {
         val av = activeUpdate
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { if (!updateForced) autoUpdateDismissed = true },
+            onDismissRequest = { dismissUpdateDialog() },
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = !updateForced,
                 dismissOnClickOutside = !updateForced,
@@ -436,7 +464,11 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
         ) {
             WzCard(padding = 16.dp) {
                 Text(
-                    (if (updateForced) "必须更新 " else "发现新版本 ") + (av?.let { "v" + it.versionName } ?: "更新进行中"),
+                    when {
+                        updateForced -> if (av != null) "必须更新 v${av.versionName}" else "必须更新 · 更新进行中"
+                        av != null -> "发现新版本 v${av.versionName}"
+                        else -> "更新进行中"
+                    },
                     fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Txt,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -446,7 +478,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                     onDownload = { com.wenzhan.toolbox.core.update.UpdateManager.download(ctxForUpdate) },
                     onRetryDownload = { com.wenzhan.toolbox.core.update.UpdateManager.retryDownload(ctxForUpdate) },
                     onInstall = { com.wenzhan.toolbox.core.update.UpdateManager.install(ctxForUpdate) },
-                    onDismiss = { if (!updateForced) autoUpdateDismissed = true },
+                    onDismiss = { dismissUpdateDialog() },
                 )
             }
         }

@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.wenzhan.toolbox.R
@@ -90,11 +92,33 @@ object BleWidget {
         (0 until arr.length()).map { arr.getString(it).uppercase() }
     }.getOrDefault(emptyList())
 
-    /** 宽度分档：≥200dp(约 3 列起)用大字号布局。 */
-    private fun layoutFor(mgr: AppWidgetManager, appWidgetId: Int): Int {
-        val widthDp = mgr.getAppWidgetOptions(appWidgetId)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        return if (widthDp >= 200) R.layout.widget_ble_large else R.layout.widget_ble
+    /** 组件当前尺寸（dp）；拿不到时按 4×2 默认 250×110。 */
+    internal data class Dims(val widthDp: Int, val heightDp: Int, val large: Boolean)
+
+    internal fun dimsFor(ctx: Context, mgr: AppWidgetManager, id: Int): Dims {
+        val o = mgr.getAppWidgetOptions(id)
+        val land = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val w = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val h = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val width = if (w > 0) w else 250
+        val height = if (h > 0) h else 110
+        return Dims(width, height, width >= 200)
+    }
+
+    /** 自适应字号（dp）：百分比随宽高尽量放大，副行按 min(宽/250, 高/110) 缩放。 */
+    internal data class BleSizes(val socDp: Float, val unitDp: Float, val subDp: Float)
+
+    internal fun bleSizes(widthDp: Int, heightDp: Int, large: Boolean): BleSizes {
+        val padH = if (large) 14f else 10f
+        val padV = if (large) 5f else 4f
+        val titleH = if (large) 22f else 20f
+        val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
+        val sub = 10.5f * k
+        val fixedV = titleH + padV * 2 + sub * 1.25f + 2f
+        val byHeight = (heightDp - fixedV) / 1.16f
+        val byWidth = (widthDp - padH * 2 - 8f) / 2.05f
+        val soc = minOf(byHeight, byWidth, 160f).coerceAtLeast(22f)
+        return BleSizes(soc, soc * 0.32f, sub)
     }
 
     fun push(context: Context?) {
@@ -108,7 +132,7 @@ object BleWidget {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = mgr.getAppWidgetIds(ComponentName(ctx, BatteryBleWidgetProvider::class.java))
         for (id in ids) {
-            mgr.updateAppWidget(id, buildViews(ctx, layoutFor(mgr, id)))
+            mgr.updateAppWidget(id, buildViews(ctx, dimsFor(ctx, mgr, id)))
         }
     }
 
@@ -117,21 +141,23 @@ object BleWidget {
         val mgr = AppWidgetManager.getInstance(context)
         val ids = mgr.getAppWidgetIds(ComponentName(context, BatteryBleWidgetProvider::class.java))
         for (id in ids) {
-            val rv = RemoteViews(context.packageName, layoutFor(mgr, id))
+            val dims = dimsFor(context, mgr, id)
+            val rv = RemoteViews(context.packageName, if (dims.large) R.layout.widget_ble_large else R.layout.widget_ble)
             val color = if (isError) COL_BAD else COL_ACCENT
             rv.setTextViewText(R.id.ble_soc, "--")
             rv.setViewVisibility(R.id.ble_soc_unit, View.GONE)
             rv.setTextColor(R.id.ble_soc, color)
             rv.setTextViewText(R.id.ble_sub, sub)
             rv.setTextColor(R.id.ble_sub, if (isError) COL_BAD else COL_TEXT)
+            applyBleSizes(rv, bleSizes(dims.widthDp, dims.heightDp, dims.large))
             rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(context))
             rv.setOnClickPendingIntent(R.id.ble_refresh, scanIntent(context))
             mgr.updateAppWidget(id, rv)
         }
     }
 
-    private fun buildViews(ctx: Context, layout: Int): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, layout)
+    private fun buildViews(ctx: Context, dims: Dims): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, if (dims.large) R.layout.widget_ble_large else R.layout.widget_ble)
         val l = last
         if (l != null && l.soc != null) {
             rv.setTextViewText(R.id.ble_soc, l.soc.toString())
@@ -154,9 +180,17 @@ object BleWidget {
             rv.setTextViewText(R.id.ble_sub, "点右上角扫描")
             rv.setTextColor(R.id.ble_sub, COL_MUTED)
         }
+        applyBleSizes(rv, bleSizes(dims.widthDp, dims.heightDp, dims.large))
         rv.setOnClickPendingIntent(R.id.ble_root, openAppIntent(ctx))
         rv.setOnClickPendingIntent(R.id.ble_refresh, scanIntent(ctx))
         return rv
+    }
+
+    private fun applyBleSizes(rv: RemoteViews, s: BleSizes) {
+        fun dp(id: Int, v: Float) = rv.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, v)
+        dp(R.id.ble_soc, s.socDp)
+        dp(R.id.ble_soc_unit, s.unitDp)
+        dp(R.id.ble_sub, s.subDp)
     }
 
     /** 刷新：短扫描一次，取绑定列表第一块扫到的电池。showErrors=true(手动点按钮)失败给原因;false(周期/服务)失败静默保留旧值。

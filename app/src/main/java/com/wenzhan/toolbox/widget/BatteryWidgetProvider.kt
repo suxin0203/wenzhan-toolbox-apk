@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.wenzhan.toolbox.R
@@ -37,7 +39,7 @@ class BatteryWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle?,
     ) {
         AppStore.init(context)
-        // 拉伸/缩放时按新尺寸重选布局并重推，内容跟随变大变小
+        // 拉伸/缩放时按新尺寸重算字号重推，百分比随组件一起变大变小
         BatteryWidget.push(context, BatteryRepository.state.value)
     }
 
@@ -85,11 +87,43 @@ object BatteryWidget {
         val current: String,
     )
 
-    /** 宽度分档：≥200dp(约 3 列起)用大字号布局，否则紧凑版。 */
-    private fun layoutFor(mgr: AppWidgetManager, appWidgetId: Int): Int {
-        val widthDp = mgr.getAppWidgetOptions(appWidgetId)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        return if (widthDp >= 200) R.layout.widget_battery_large else R.layout.widget_battery
+    /** 组件当前尺寸（dp）。竖屏读 MIN_*，横屏读 MAX_*；拿不到时按 4×2 默认 250×110。 */
+    internal data class Dims(val widthDp: Int, val heightDp: Int, val large: Boolean)
+
+    internal fun dimsFor(ctx: Context, mgr: AppWidgetManager, id: Int): Dims {
+        val o = mgr.getAppWidgetOptions(id)
+        val land = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val w = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val h = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val width = if (w > 0) w else 250
+        val height = if (h > 0) h else 110
+        return Dims(width, height, width >= 200)
+    }
+
+    /** 自适应字号（dp，不受系统字体缩放影响）：百分比尽量占满可用宽高，其余文案按 min(宽/250, 高/110) 等比放大。 */
+    internal data class SmartSizes(val socDp: Float, val unitDp: Float, val chargeDp: Float, val metricsDp: Float, val subDp: Float)
+
+    internal fun smartSizes(
+        widthDp: Int,
+        heightDp: Int,
+        large: Boolean,
+        charging: Boolean,
+        metricsShown: Boolean,
+        subShown: Boolean,
+    ): SmartSizes {
+        val padH = if (large) 14f else 10f
+        val padV = if (large) 5f else 4f
+        val titleH = if (large) 22f else 20f
+        val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
+        val small = 10.5f * k
+        val fixedV = titleH + padV * 2 +
+            (if (charging) small * 1.25f + 1f else 0f) +
+            (if (metricsShown) small * 1.25f + 1f else 0f) +
+            (if (subShown) small * 1.25f + 2f else 0f)
+        val byHeight = (heightDp - fixedV) / 1.16f
+        val byWidth = (widthDp - padH * 2 - 8f) / 2.05f
+        val soc = minOf(byHeight, byWidth, 150f).coerceAtLeast(22f)
+        return SmartSizes(soc, soc * 0.32f, small, small, small)
     }
 
     private fun formatCurrent(a: Double): String = when {
@@ -154,28 +188,49 @@ object BatteryWidget {
                 state.error != null -> null
                 else -> loadCache(ctx)
             }
-            mgr.updateAppWidget(id, buildViews(ctx, state, display, layoutFor(mgr, id)))
+            mgr.updateAppWidget(id, buildViews(ctx, state, display, dimsFor(ctx, mgr, id)))
         }
     }
 
-    /** 组装RemoteViews(布局由尺寸决定,两版 id 一致)。 */
+    /** 组装RemoteViews：布局由宽度分档，字号由当前宽高实时计算（拉伸后立即变大变小）。 */
     private fun buildViews(
         ctx: Context,
         state: BatteryRepository.UiState,
         data: SmartData?,
-        layout: Int,
+        dims: Dims,
     ): RemoteViews {
+        val layout = if (dims.large) R.layout.widget_battery_large else R.layout.widget_battery
         val rv = RemoteViews(ctx.packageName, layout)
-        when {
-            state.expired -> renderNoData(rv, COL_BAD, "登录已失效 · 打开 APP 重新登录", COL_BAD)
-            data != null -> renderData(rv, data)
-            state.error != null -> renderNoData(rv, COL_BAD, "刷新失败 · 打开 APP 查看", COL_BAD)
-            else -> renderNoData(rv, COL_MUTED, "打开 APP 刷新", COL_MUTED)
+        val sizes: SmartSizes
+        if (data != null) {
+            renderData(rv, data)
+            sizes = smartSizes(dims.widthDp, dims.heightDp, dims.large, charging = data.charging, metricsShown = true, subShown = false)
+        } else {
+            when {
+                state.expired -> renderNoData(rv, COL_BAD, "登录已失效 · 打开 APP 重新登录", COL_BAD)
+                state.error != null -> renderNoData(rv, COL_BAD, "刷新失败 · 打开 APP 查看", COL_BAD)
+                else -> renderNoData(rv, COL_MUTED, "打开 APP 刷新", COL_MUTED)
+            }
+            sizes = smartSizes(dims.widthDp, dims.heightDp, dims.large, charging = false, metricsShown = false, subShown = true)
         }
+        applySmartSizes(rv, sizes)
         // 整卡点击进 APP;右上角刷新按钮独立广播
         rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
         rv.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(ctx))
         return rv
+    }
+
+    private fun applySmartSizes(rv: RemoteViews, s: SmartSizes) {
+        fun dp(id: Int, v: Float) = rv.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, v)
+        dp(R.id.widget_soc, s.socDp)
+        dp(R.id.widget_soc_unit, s.unitDp)
+        dp(R.id.widget_charge, s.chargeDp)
+        dp(R.id.widget_sub, s.subDp)
+        dp(R.id.widget_temp, s.metricsDp)
+        dp(R.id.widget_diff, s.metricsDp)
+        dp(R.id.widget_voltage, s.metricsDp)
+        dp(R.id.widget_dot1, s.metricsDp)
+        dp(R.id.widget_dot2, s.metricsDp)
     }
 
     private fun renderData(rv: RemoteViews, d: SmartData) {

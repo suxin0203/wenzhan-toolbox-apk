@@ -588,14 +588,20 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     val cfg = LocalConfiguration.current
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     // 预留高度：顶栏 + 来源分段 + 卡片（新鲜度行 / 三格 / 内边距）+ 底栏留白；低电量多一行药丸
-    val reserveDp = (if (pct < 20) 412f else 386f) + (fontScale - 1f).coerceAtLeast(0f) * 120f
+    val reserveDp = (if (pct < 20) 422f else 396f) + (fontScale - 1f).coerceAtLeast(0f) * 120f
     val trackColor = Surface2
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-        val ring = minOf(maxWidth.value, (cfg.screenHeightDp - reserveDp).coerceAtLeast(180f), 400f).dp
+        // 宽度占卡片内宽 90%（左右留一点），高度优先保证连「小牛车机」行也能露出底栏；
+        // 屏幕太矮时退回「仅保证控制/详情按钮可见」，圆环不无限缩小。
+        val byWidth = maxWidth.value * 0.90f
+        val fitAll = cfg.screenHeightDp - reserveDp - 78f
+        val fitButtons = cfg.screenHeightDp - reserveDp
+        val heightLimit = if (fitAll >= 220f) fitAll else fitButtons
+        val ring = minOf(byWidth, heightLimit.coerceAtLeast(180f), 380f).dp
         val stroke = (ring.value * 0.042f).dp
-        // 百分比按圆环直径比例缩放，并抵消系统字体缩放，避免 1.3× 字体时数字撑出圆环
-        val numSp = ring.value * 0.34f / fontScale
-        val unitSp = numSp * 0.28f
+        // 百分比在圆环内尽量大（0.40 比例），并抵消系统字体缩放，避免 1.3× 字体时数字撑出圆环
+        val numSp = ring.value * 0.40f / fontScale
+        val unitSp = numSp * 0.30f
         Box(Modifier.size(ring), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val sw = stroke.toPx()

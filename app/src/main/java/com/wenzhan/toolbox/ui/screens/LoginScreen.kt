@@ -85,7 +85,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                     // ===== 第 1 步：电池编号 =====
                     Text("先填电池编号", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
                     Text(
-                        "为防验证码被滥用，先校验编号（电池外壳可查），通过后再验证手机号。",
+                        "防验证码滥用，先校验电池编号（电池外壳可查）",
                         fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut, modifier = Modifier.padding(top = 6.dp),
                     )
                     Spacer(Modifier.height(14.dp))
@@ -98,7 +98,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                         placeholder = "输入 14 位电池编号", mono = true, unit = "${snInput.length} / $SN_LENGTH",
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("只允许大写字母与数字；自动转大写，最多 14 位。", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(horizontal = 3.dp))
+                    Text("自动转大写，最多 14 位", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(horizontal = 3.dp))
                     Spacer(Modifier.height(18.dp))
                     WzBtn("下一步 · 短信登录", block = true, enabled = snInput.length == SN_LENGTH, onClick = {
                         // 仅暂存内存，登录成功后才写入 AppStore（中途退出/失败不改变已绑定编号）
@@ -186,7 +186,7 @@ fun LoginScreen(onBack: () -> Unit, onLoggedIn: () -> Unit, startToken: Boolean 
                 else -> {
                     // ===== Token 登录 =====
                     Text("Token 登录", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
-                    Text("粘贴或输入从小程序抓取的 token，保存后自动刷新。", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 5.dp))
+                    Text("粘贴 token，保存后自动刷新", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 5.dp))
                     Spacer(Modifier.height(12.dp))
                     WzLabel("Token")
                     WzField(token, onValueChange = { token = it.trim() }, placeholder = "粘贴 token（一段 UUID）", mono = true)

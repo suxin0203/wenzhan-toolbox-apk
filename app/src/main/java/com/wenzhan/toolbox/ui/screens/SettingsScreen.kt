@@ -114,7 +114,7 @@ fun SettingsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("常驻通知监控", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Txt)
-                            Text("按间隔轮询，显示电量 / 温度 / 压差", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 2.dp))
+                            Text("按间隔轮询电量 / 温度 / 压差", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 2.dp))
                         }
                         WzSwitch(checked = monitorOn, onChange = { on ->
                             if (on) BatteryMonitorService.start(context) else BatteryMonitorService.stop(context)
@@ -180,14 +180,14 @@ fun SettingsScreen(
             WzSecTitle("桌面与排查")
             Spacer(Modifier.height(8.dp))
             WzRow(
-                title = "桌面小组件", sub = "4×2 · 充电时显示功率 / 电流 / 电压",
+                title = "桌面小组件", sub = "4×2 · 电量 + 温度/压差/电压",
                 icon = Icons.Outlined.Widgets, iconTint = Txt,
                 onClick = onOpenWidget,
                 end = { WzPill("预览", tone = WzTone.Mute) },
             )
             Spacer(Modifier.height(8.dp))
             WzRow(
-                title = "日志", sub = "请求 / 蓝牙 / 小牛 · 低频，排查时才用",
+                title = "日志", sub = "请求 / 蓝牙 / 小牛",
                 icon = Icons.Outlined.Article, iconTint = Txt,
                 onClick = onOpenLogs, end = { WzChevron() },
             )

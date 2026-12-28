@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.ElectricBike
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -114,7 +115,7 @@ private fun socColor(soc: Int): Color = when {
 
 /** 蓝牙电显（原型 p-src-ble + scr-ble-adv）：进入自动扫描，展示附近电池实时电量；无连接、按广播设备名解析。 */
 @Composable
-fun BleBatteryContent() {
+fun BleBatteryContent(onOpenNiu: () -> Unit = {}) {
     val context = LocalContext.current
     val scanner = remember { BatteryBleScanner(context) }
     val prober = remember { GattProbeClient(context) }
@@ -300,7 +301,7 @@ fun BleBatteryContent() {
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Surface2).padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("还没有绑定电池 · 在下方点「绑定」", fontSize = 12.sp, color = Mut) }
+                ) { Text("还没有绑定电池", fontSize = 12.sp, color = Mut) }
                 Spacer(Modifier.height(8.dp))
             }
             codes.forEach { c ->
@@ -360,7 +361,7 @@ fun BleBatteryContent() {
                             Text("清除筛选", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Acc, modifier = Modifier.clickable { socFilterText = "" })
                         }
                     } else {
-                        Text("附近暂无电池广播 · 确认电池已开机", fontSize = 11.5.sp, color = Mut)
+                        Text("附近暂无电池", fontSize = 11.5.sp, color = Mut)
                     }
                 }
             }
@@ -411,7 +412,7 @@ fun BleBatteryContent() {
             // ===== 其他可能是电池（折叠）=====
             WzRow(
                 title = "其他可能是电池 · ${suspects.size}",
-                sub = "名字像电池但未通过严格解析",
+                sub = "名字像电池，未通过解析",
                 onClick = { suspectsExpanded = !suspectsExpanded },
                 end = {
                     Icon(if (suspectsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Mut, modifier = Modifier.size(18.dp))
@@ -438,6 +439,12 @@ fun BleBatteryContent() {
                 icon = Icons.Outlined.Tune, iconTint = Txt,
                 onClick = { showAdv = true; message = "" },
                 end = { WzChevron() },
+            )
+            Spacer(Modifier.height(8.dp))
+            WzRow(
+                title = "小牛车机", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
+                icon = Icons.Outlined.ElectricBike, iconTint = Txt,
+                onClick = onOpenNiu, end = { WzPill("调压") },
             )
         }
     } else {
@@ -491,8 +498,6 @@ fun BleBatteryContent() {
                             },
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text("默认只被动听广播；点「开始探测」才连接设备，只读不写，完成自动断开。", fontSize = 11.5.sp, lineHeight = 17.sp, color = Mut)
                     Spacer(Modifier.height(8.dp))
                     if (probeState.phase != GattProbeClient.Phase.IDLE) {
                         Text(
@@ -500,7 +505,7 @@ fun BleBatteryContent() {
                             fontSize = 11.5.sp, color = if (probeState.phase == GattProbeClient.Phase.FAILED) Warn else Acc, fontWeight = FontWeight.SemiBold,
                         )
                     } else {
-                        Text("上次：点列表里电池行的「探测」也可以发起", fontSize = 11.5.sp, color = Dim)
+                        Text("暂无探测记录", fontSize = 11.5.sp, color = Dim)
                     }
                     if (message.isNotEmpty()) {
                         Text(message, fontSize = 11.5.sp, color = Acc, modifier = Modifier.padding(top = 4.dp))

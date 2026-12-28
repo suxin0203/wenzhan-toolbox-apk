@@ -215,7 +215,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
         )
         Box(Modifier.weight(1f)) {
             if (mode == "ble") {
-                BleBatteryContent()
+                BleBatteryContent(onOpenNiu = onOpenNiu)
             } else {
                 PullToRefreshBox(
                     isRefreshing = state.loading,
@@ -224,7 +224,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                 ) {
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(top = 8.dp, bottom = 12.dp)
+                            .padding(top = 8.dp, bottom = 104.dp)
                     ) {
 
             if (disabled) {
@@ -244,7 +244,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                         Spacer(Modifier.height(14.dp))
                         WzBtn("重试", onClick = { RemoteConfigRepository.refreshAsync() }, block = true)
                         Text(
-                            "蓝牙电池不受影响，可切到上方「蓝牙电池」继续使用",
+                            "蓝牙电池仍可用",
                             fontSize = 11.5.sp, color = Dim, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(top = 9.dp),
                         )
@@ -268,8 +268,6 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                             WzWarnBox("仅支持「智霸锂电」联网电池，其他品牌查询不到数据")
                             Spacer(Modifier.height(12.dp))
                             WzBtn("短信登录 / Token 登录", onClick = { onOpenLogin(false) }, block = true)
-                            Spacer(Modifier.height(9.dp))
-                            Text("不想登录？切到上方「蓝牙电池」，直接扫附近电池", fontSize = 11.5.sp, color = Dim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 } else {
@@ -326,7 +324,7 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(7.dp).clip(CircleShape).background(Mut))
                                 Text(
-                                    "  ${if (state.loading) "正在获取电池数据…" else "尚未刷新，下拉可刷新"}",
+                                    "  ${if (state.loading) "正在获取电池数据…" else "请求超时，下拉重试"}",
                                     fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (state.loading) Txt else Mut,
                                 )
                             }
@@ -347,24 +345,26 @@ fun HomeScreen(onOpenDetail: () -> Unit, onOpenAccount: () -> Unit = {}, onOpenN
                 }
             }
 
-            // 快捷入口：控制 / 详情 / 账户（原型三段按钮，仅在有数据时显示）
+            // 快捷入口：控制 / 详情（各自独立一页；账户只走右上角人像）
             if (snap != null) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WzBtn("控制", onClick = onOpenControl, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
                     WzBtn("详情", onClick = onOpenDetail, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
-                    WzBtn("账户", onClick = onOpenAccount, modifier = Modifier.weight(1f), kind = WzBtnKind.Line)
                 }
             }
             }
             }
+            // 小牛车机：随页面一起滚动（所有状态都显示，不再固定底栏上方）
+            Spacer(Modifier.height(12.dp))
+            WzRow(
+                title = "小牛车机", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
+                icon = Icons.Outlined.ElectricBike, iconTint = Txt,
+                onClick = onOpenNiu, end = { WzPill("调压") },
+            )
                     }
                 }
             }
-        }
-        Column(Modifier.fillMaxWidth().background(Bg)) {
-            HorizontalDivider(color = Line)
-            HomeFooter(onOpenNiu = onOpenNiu, onOpenWidget = onOpenWidget, modifier = Modifier.padding(top = 8.dp, bottom = 88.dp))
         }
     }
 
@@ -541,23 +541,6 @@ private fun HomeTopBar(mode: String, onOpenAccount: () -> Unit) {
     }
 }
 
-/** 固定在底栏上方的两个入口：小牛车机 / 桌面小组件（原型 .home-foot）。 */
-@Composable
-private fun HomeFooter(onOpenNiu: () -> Unit, onOpenWidget: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WzRow(
-            title = "小牛车机", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
-            icon = Icons.Outlined.ElectricBike, iconTint = Txt,
-            onClick = onOpenNiu, end = { WzPill("调压") },
-        )
-        WzRow(
-            title = "桌面小组件", sub = "4×2 · 充电时显示 功率 / 电流 / 电压",
-            icon = Icons.Outlined.Widgets, iconTint = Txt,
-            onClick = onOpenWidget, end = { WzPill("预览", tone = WzTone.Mute) },
-        )
-    }
-}
-
 /** 新鲜度：圆点 + 文案（原型 .fresh，无底色药丸）。 */
 @Composable
 private fun FreshnessChip(snap: BatteryRepository.Snapshot?) {
@@ -580,7 +563,7 @@ private fun FreshnessChip(snap: BatteryRepository.Snapshot?) {
     }
 }
 
-/** 静置 / 低电量视图（原型 idle / low 卡）：196dp 圆环 + 状态行 + 温度/压差/电压一行。 */
+/** 静置 / 低电量视图（原型 idle / low 卡）：大圆环 + 大百分比为主体，下方三格 温度 / 压差 / 电压 居中。 */
 @Composable
 private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     val pct = snap.volume
@@ -591,9 +574,9 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
     }
     val trackColor = Surface2
     Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(196.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val stroke = 8.dp.toPx()
+                val stroke = 9.dp.toPx()
                 val inset = stroke / 2f
                 val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
                 drawArc(
@@ -608,39 +591,48 @@ private fun IdleBatteryView(snap: BatteryRepository.Snapshot) {
                 )
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$pct", fontSize = 64.sp, lineHeight = 64.sp, fontWeight = FontWeight.Bold, color = Num, fontFamily = Mono)
-                Text("%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Num.copy(alpha = 0.75f), modifier = Modifier.padding(start = 3.dp, bottom = 14.dp))
+                Text("$pct", fontSize = 80.sp, lineHeight = 80.sp, fontWeight = FontWeight.Bold, color = Num, fontFamily = Mono)
+                Text("%", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Num.copy(alpha = 0.75f), modifier = Modifier.padding(start = 4.dp, bottom = 16.dp))
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    Spacer(Modifier.height(4.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         if (pct < 20) WzPill("低电量 · 建议先充电", tone = WzTone.Warn) else WzPill("静置中")
-        val cur = BatteryFormat.currentANum(snap.current)
-        val curStr = if (cur.isNaN()) "0" else if (cur == Math.floor(cur)) cur.toInt().toString() else "%.1f".format(cur)
-        Text("电流 ${curStr}A · 预计可骑 ${(pct * 71) / 100} km", fontSize = 11.5.sp, color = Mut)
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+    Spacer(Modifier.height(12.dp))
     val temp = BatteryFormat.tempC(snap.temp).toDoubleOrNull()
     val tempColor = when {
         temp == null -> Txt
         temp >= 60 -> Bad
         temp >= 45 -> Warn
-        else -> Txt
+        else -> Acc
     }
     val diff = snap.diffMv
     val diffColor = when {
         diff >= 100 -> Bad
         diff >= 20 -> Warn
-        else -> Txt
+        else -> Acc
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Text("温度 ", fontSize = 11.5.sp, color = Mut)
-        Text("${BatteryFormat.tempC(snap.temp)}°C", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = tempColor, fontFamily = Mono)
-        Text(" · 压差 ", fontSize = 11.5.sp, color = Mut)
-        Text("${diff}mV", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = diffColor, fontFamily = Mono)
-        Text(" · 电压 ", fontSize = 11.5.sp, color = Mut)
-        Text("${BatteryFormat.voltageV(snap.voltage)}V", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = Mono)
+    Row(Modifier.fillMaxWidth()) {
+        IdleStat("电芯温度", BatteryFormat.tempC(snap.temp), "°C", tempColor, Modifier.weight(1f))
+        IdleStat("单体压差", "$diff", "mV", diffColor, Modifier.weight(1f))
+        IdleStat("总电压", BatteryFormat.voltageV(snap.voltage), "V", Txt, Modifier.weight(1f))
+    }
+}
+
+/** 静置卡三格之一：标签与数值均居中（单位小号跟在数字后） */
+@Composable
+private fun IdleStat(label: String, value: String, unit: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 11.sp, color = Mut, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = color, fontFamily = Mono)
+            Text(unit, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.65f), modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
+        }
     }
 }
 
@@ -924,20 +916,9 @@ private fun SegmentBattery(pct: Int, fc: Color) {
                     )
                 }
             }
-            // 百分比嵌在电池里：默认紧跟已充区右侧的空白区；≥70% 空白区放不下时翻进已充区靠右 + 描边抠底（B 定稿）
-            val flipped = pct >= 70
-            if (flipped) {
-                Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                    PctLabel(pct, outlined = true)
-                }
-            } else {
-                Box(Modifier.fillMaxSize()) {
-                    Box(
-                        Modifier
-                            .offset(x = innerW * pct / 100f + 18.dp)
-                            .align(Alignment.CenterStart)
-                    ) { PctLabel(pct, outlined = false) }
-                }
+            // 百分比居中嵌在电池里，纯描边字（无底色块）
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                PctLabel(pct, outlined = true)
             }
         }
         // 极耳
@@ -977,7 +958,7 @@ private fun PctLabel(pct: Int, outlined: Boolean) {
     val outlineColor = if (isDarkTheme()) CardBg else Color.White
     val base = LocalTextStyle.current
     val strokeStyle = with(LocalDensity.current) {
-        base.copy(drawStyle = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        base.copy(drawStyle = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     @Composable
     fun layer(outline: Boolean) {
@@ -994,9 +975,9 @@ private fun PctLabel(pct: Int, outlined: Boolean) {
             )
             Text(
                 "%",
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (outline) outlineColor else Mut,
+                color = if (outline) outlineColor else Txt,
                 style = if (outline) strokeStyle else base,
                 modifier = Modifier.alignByBaseline(),
             )

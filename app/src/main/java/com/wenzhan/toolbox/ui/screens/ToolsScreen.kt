@@ -53,7 +53,7 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenBase64: () -
             WzSecTitle("更多 · 内测", trailing = "低频 / 自用")
             Spacer(Modifier.height(10.dp))
             WzRow(
-                title = "门锁密码", sub = "离线生成 8 位临时密码 · 个人自用",
+                title = "门锁密码", sub = "离线生成 8 位临时密码",
                 icon = Icons.Outlined.Lock,
                 titleBadge = { WzBadge("内测", tone = WzTone.Warn) },
                 onClick = onOpenMore, end = { WzChevron() },

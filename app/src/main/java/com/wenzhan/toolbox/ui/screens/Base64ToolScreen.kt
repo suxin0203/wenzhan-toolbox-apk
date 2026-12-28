@@ -159,11 +159,6 @@ fun Base64ToolScreen(onBack: () -> Unit) {
                     Text(msg, fontSize = 12.sp, color = if (msg.contains("失败")) Warn else Acc)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "编码 / 解码按 UTF-8 处理；解码兼容标准与 URL-Safe 变体，自动忽略换行。",
-                fontSize = 11.5.sp, color = Mut, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
-            )
         }
     }
 }

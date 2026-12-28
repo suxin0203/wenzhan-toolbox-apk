@@ -125,7 +125,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             WzCard(flat = true, tight = true) {
                 Text(
-                    "仅供个人学习研究；电池控制、调压等操作请以车辆与电池实际状态为准，风险自担。",
+                    "仅供学习研究，操作风险自担。",
                     fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut,
                 )
             }

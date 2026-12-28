@@ -261,7 +261,7 @@ fun LockScreen(activity: ComponentActivity, onBack: () -> Unit) {
                                 })
                             }
                         }
-                        Text("0–99 循环，只能前进；后序号成功后更早序号不可再用。", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 10.dp))
+                        Text("0–99 只能前进", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 10.dp))
                     }
                 }
             }

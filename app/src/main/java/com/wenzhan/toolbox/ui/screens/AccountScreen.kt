@@ -84,7 +84,7 @@ fun AccountScreen(onBack: () -> Unit, onOpenLogin: (Boolean) -> Unit = {}) {
                 WzCard(padding = 20.dp) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("未登录", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
-                        Text("登录后可查询智霸锂电电量、控制电池", fontSize = 11.5.sp, color = Mut, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        Text("登录后可查询电量、控制电池", fontSize = 11.5.sp, color = Mut, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                         Spacer(Modifier.height(12.dp))
                         WzBtn("短信登录 / Token 登录", onClick = { onOpenLogin(false) }, block = true)
                         Spacer(Modifier.height(10.dp))
@@ -103,7 +103,7 @@ fun AccountScreen(onBack: () -> Unit, onOpenLogin: (Boolean) -> Unit = {}) {
                                 if (m.length == 11) m.take(3) + "****" + m.takeLast(4) else AppStore.token.take(8) + "…",
                                 fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, fontFamily = if (m.length == 11) null else Mono,
                             )
-                            Text("token 已保存 · 后台失效会自动降级为未登录", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 3.dp))
+                            Text("token 已保存", fontSize = 11.5.sp, color = Mut, modifier = Modifier.padding(top = 3.dp))
                         }
                         WzBtn(
                             if (copiedToken) "✓ 已复制" else "复制 Token",

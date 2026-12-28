@@ -310,11 +310,11 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 }
                 if (!waitForCar) {
                     // 部分车机(如 NX风速)从不回包,写入成功即完成;提示用户以车辆实际反应为准
-                    message = "已写入。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+                    message = "已发送"
                     return@launch
                 }
                 // 电压档:固定 5 秒等待期(车机约 5~10 秒才更新仪表),避免"点了没反应"的错觉
-                message = "指令已写入,等待车机响应…"
+                message = "等待车机响应…"
                 for (i in 5 downTo 1) {
                     if (client.state.value == BleConnState.DISCONNECTED) {
                         message = "连接已断开，请重新连接"
@@ -323,7 +323,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                     waitRemain = i
                     delay(1000)
                 }
-                message = "等待完成。该车机不回包属正常,请以车辆实际反应为准(如仪表电压/动力变化)"
+                message = "完成"
             } finally {
                 if (waitForCar) awaitingCar = false
             }
@@ -355,7 +355,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                 addLog(sent = true, text = "连接测试·$name", hex = HexCodec.toHex(frame))
                 delay(150)
             }
-            connTestResult = if (allOk) "✓ 指令写入成功(该车机不回包,属正常)" else "✗ $failMsg"
+            connTestResult = if (allOk) "成功" else "失败：$failMsg"
             NiuBleLog.i("CONN_TEST", if (allOk) "测试通过(写入成功)" else "测试未通过:$failMsg")
             connTestRunning = false
         }
@@ -521,7 +521,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WzBtn(if (connTestRunning) "测试中…" else "连接测试", onClick = { runConnectionTest() }, enabled = !connTestRunning, small = true, kind = WzBtnKind.Line)
                             Text(
-                                connTestResult.ifEmpty { "发一对可逆指令验证通信,不影响骑行" },
+                                connTestResult.ifEmpty { "可逆 · 不影响骑行" },
                                 fontSize = 11.5.sp,
                                 color = when {
                                     connTestResult.startsWith("✓") -> Acc
@@ -533,7 +533,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    WzWarnBox("车辆静止、电门开启、全程不拧油门；电压档必须与电池实际电压一致。")
+                    WzWarnBox("车辆静止 · 不拧油门 · 电压档与电池一致")
                     Spacer(Modifier.height(12.dp))
                     WzBtn(
                         if (connected) "下一步：选择方案" else "① 请先连接车辆",
@@ -551,6 +551,10 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                 color = if (connected) Acc else Warn, modifier = Modifier.weight(1f),
                             )
+                            if (connected) {
+                                WzBtn("断开", onClick = { scope.launch { client.disconnect() } }, small = true, kind = WzBtnKind.Ghost)
+                                Spacer(Modifier.width(6.dp))
+                            }
                             WzLink("更换 ›", onClick = { step = 1 })
                         }
                     }
@@ -572,7 +576,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         if (family == NiuProtocolFamily.RS485) {
                             Spacer(Modifier.height(14.dp))
                             Text("选择电池容量", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt)
-                            Text("与实际电池容量一致（仅供铅酸电池参考）", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                            Text("与实际电池一致（铅酸参考）", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CurrentCode.entries.forEach { cc ->
@@ -649,7 +653,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Surface2)) {
                             Box(Modifier.fillMaxWidth((5 - waitRemain) / 5f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Acc))
                         }
-                        Text("车机仪表约 5~10 秒才会更新，期间请勿重复发送", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
+                        Text("约 5~10 秒后仪表更新", fontSize = 11.5.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
 
@@ -670,6 +674,8 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                             Text("目标电压", fontSize = 12.5.sp, color = Mut)
                             Text(selectedVoltage?.let { "${it.volts} V" } ?: "未选择", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Acc, fontFamily = Mono)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        WzWarnBox("电压须与电池一致 · 发送后等 5 秒")
                         Spacer(Modifier.height(10.dp))
                         WzBtn(
                             when {
@@ -684,7 +690,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                 pending = PendingSend(
                                     title = "切换额定电压为 ${lv.volts}V?",
                                     protocol = if (family == NiuProtocolFamily.RS485) "485 · ${lv.volts}V / ${currentCode.ah}Ah" else family.label,
-                                    warning = VOLTAGE_MISMATCH_WARNING,
+                                    warning = "电压须与电池一致 · 发送后等 5 秒",
                                     frame = {
                                         if (family == NiuProtocolFamily.RS485) {
                                             NiuFrames.buildConfig485(lv, currentCode)
@@ -731,7 +737,7 @@ fun NiuVoltScreen(onBack: () -> Unit) {
                                         pending = PendingSend(
                                             title = "发送「${cmd.label}」?",
                                             protocol = "串口",
-                                            warning = "成对指令可恢复；解除限速注意遵守当地法规。",
+                                            warning = "成对可恢复 · 遵守当地法规",
                                             frame = { NiuFrames.buildExtra(cmd) },
                                         )
                                     },

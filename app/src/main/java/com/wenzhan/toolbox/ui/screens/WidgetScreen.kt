@@ -74,11 +74,11 @@ fun WidgetScreen(onBack: () -> Unit) {
             ) {
                 when (smartState) {
                     0 -> {
-                        WgSmart(big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W",
-                            sub = listOf("4.2A", "80V", "28°C"), tail = "压差 12mV")
-                        WgSmart(compact = true, big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W",
-                            sub = listOf("4.2A", "80V", "28°C"))
-                        Text("上：宽版（≥200dp） · 下：紧凑版（窄格）", fontSize = 11.5.sp, color = Color(0xFF475467))
+                        WgSmart(big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W", rightSub = "4.2 A",
+                            sub = listOf("28°C", "压差 12mV", "80V"))
+                        WgSmart(compact = true, big = "79", bigColor = WgAcc, rightTop = "充电中", rightTopColor = WgAcc, rightMain = "336 W", rightSub = "4.2 A",
+                            sub = listOf("28°C", "压差 12mV", "80V"))
+                        Text("宽版 / 紧凑版", fontSize = 11.5.sp, color = Color(0xFF475467))
                     }
                     1 -> WgSmart(big = "79", bigColor = WgAcc, rightTop = "静置中", rightTopColor = WgMut,
                         sub = listOf("28°C", "压差 12mV", "80V"))
@@ -107,7 +107,7 @@ fun WidgetScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             WzCard(flat = true, tight = true) {
-                Text("点击整卡打开 App，右上角按钮立即刷新；组件固定深色底，不随 App 主题变化。", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut)
+                Text("点击打开 App · 右上角刷新 · 固定深色底", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut)
                 Text("添加方式：桌面空白处长按 → 小组件 → 文栈工具箱", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut, modifier = Modifier.padding(top = 6.dp))
                 Text("蓝牙组件自动刷新间隔在「电池 → 蓝牙电池 → 高级与诊断」里设置。", fontSize = 11.5.sp, lineHeight = 18.sp, color = WgAcc, modifier = Modifier.padding(top = 6.dp))
             }
@@ -124,6 +124,7 @@ private fun WgSmart(
     rightTop: String? = null,
     rightTopColor: Color = WgAcc,
     rightMain: String? = null,
+    rightSub: String? = null,
     sub: List<String> = emptyList(),
     tail: String? = null,
 ) {
@@ -147,6 +148,7 @@ private fun WgSmart(
                 Column(horizontalAlignment = Alignment.End) {
                     if (rightTop != null) Text(rightTop, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rightTopColor)
                     if (rightMain != null) Text(rightMain, fontSize = if (compact) 17.sp else 22.sp, lineHeight = 24.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = WgTxt)
+                    if (rightSub != null) Text(rightSub, fontSize = if (compact) 11.sp else 13.sp, lineHeight = 15.sp, fontFamily = Mono, fontWeight = FontWeight.Bold, color = WgTxt)
                 }
             }
         }

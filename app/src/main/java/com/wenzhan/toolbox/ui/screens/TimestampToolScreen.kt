@@ -129,7 +129,7 @@ fun TimestampToolScreen(onBack: () -> Unit) {
                     )
                     Text("点按即复制", fontSize = 11.5.sp, color = Dim)
                 } else {
-                    Text("结果会显示在这里，点按即复制", fontSize = 11.5.sp, color = Dim)
+                    Text("结果会显示在这里", fontSize = 11.5.sp, color = Dim)
                 }
                 if (tsMsg.isNotEmpty()) {
                     Text(tsMsg, fontSize = 12.sp, color = if (tsMsg.contains("已复制")) Acc else Warn, modifier = Modifier.padding(top = 4.dp))

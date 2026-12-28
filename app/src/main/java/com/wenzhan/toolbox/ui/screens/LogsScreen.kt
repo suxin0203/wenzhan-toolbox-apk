@@ -62,9 +62,9 @@ fun LogsScreen(onBack: () -> Unit) {
     }
     val fileNames = listOf("wenzhan-request-logs.txt", "ble_battery_log.txt", "niu_ble_log.txt")
     val meta = listOf(
-        "内存最近 500 条 · 导出为落盘全文（${fileNames[0]}）",
-        "内存最近 4000 条 · 超 4MB 归档 .old（${fileNames[1]}）",
-        "内存最近 1500 条 · 导出为落盘全文（${fileNames[2]}）",
+        "最近 500 条 · 导出 ${fileNames[0]}",
+        "最近 4000 条 · 超 4MB 归档 .old（${fileNames[1]}）",
+        "最近 1500 条 · 导出 ${fileNames[2]}",
     )
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -128,7 +128,7 @@ fun LogsScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("页面显示内存快照 · 导出为落盘全文", fontSize = 11.5.sp, color = Dim, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     Text(
                         "清空当前分段", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Bad,
                         modifier = Modifier.clickable {

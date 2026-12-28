@@ -39,6 +39,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTab
 import com.wenzhan.toolbox.ui.glass.LiquidBottomTabs
 import com.wenzhan.toolbox.ui.icons.RoundedBattery
+import com.wenzhan.toolbox.ui.screens.BatteryControlScreen
 import com.wenzhan.toolbox.ui.screens.BatteryDetailScreen
 import com.wenzhan.toolbox.ui.screens.HomeScreen
 import com.wenzhan.toolbox.ui.screens.LockScreen
@@ -106,8 +107,8 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
         ) {
             composable("home") {
                 HomeScreen(
-                    onOpenDetail = { nav.navigate("batteryDetail?tab=0") },
-                    onOpenControl = { nav.navigate("batteryDetail?tab=1") },
+                    onOpenDetail = { nav.navigate("batteryDetail") },
+                    onOpenControl = { nav.navigate("batteryControl") },
                     onOpenAccount = { nav.navigate("account") },
                     onOpenNiu = { nav.navigate("niu") },
                     onOpenWidget = { nav.navigate("widget") },
@@ -116,9 +117,8 @@ fun ToolboxApp(activity: androidx.activity.ComponentActivity) {
             }
             composable("tools") { ToolsScreen(onOpenMore = { nav.navigate("lock") }, onOpenQr = { nav.navigate("qr") }, onOpenBase64 = { nav.navigate("base64") }, onOpenTimestamp = { nav.navigate("timestamp") }) }
             composable("settings") { SettingsScreen(activity, onOpenLogs = { nav.navigate("logs") }, onOpenWidget = { nav.navigate("widget") }, onOpenAbout = { nav.navigate("about") }) }
-            composable("batteryDetail?tab={tab}", arguments = listOf(androidx.navigation.navArgument("tab") { defaultValue = "0" })) { entry ->
-                BatteryDetailScreen(onBack = { nav.popBackStack() }, initialTab = entry.arguments?.getString("tab")?.toIntOrNull() ?: 0)
-            }
+            composable("batteryDetail") { BatteryDetailScreen(onBack = { nav.popBackStack() }) }
+            composable("batteryControl") { BatteryControlScreen(onBack = { nav.popBackStack() }) }
             composable("lock") { LockScreen(activity, onBack = { nav.popBackStack() }) }
             composable("qr") { QrToolScreen(onBack = { nav.popBackStack() }) }
             composable("base64") { Base64ToolScreen(onBack = { nav.popBackStack() }) }

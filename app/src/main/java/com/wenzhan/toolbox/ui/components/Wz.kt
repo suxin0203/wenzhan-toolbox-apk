@@ -240,7 +240,7 @@ fun WzBtn(
         modifier
             .then(if (block) Modifier.fillMaxWidth() else Modifier)
             .height(h)
-            .then(if (kind == WzBtnKind.Ghost && enabled) Modifier.border(1.dp, Line2, shape) else Modifier)
+            .then(if ((kind == WzBtnKind.Ghost && enabled) || (kind == WzBtnKind.Line && enabled)) Modifier.border(1.dp, Line2, shape) else Modifier)
             .background(bg, shape)
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = if (small) 12.dp else 16.dp),

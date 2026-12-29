@@ -64,7 +64,6 @@ fun BatteryRecordCard(sn: String, modifier: Modifier = Modifier) {
     val tick by BatteryHistory.tick.collectAsStateWithLifecycle()
     val now = remember(tick) { System.currentTimeMillis() }
     val points = remember(sn, tick) { BatteryHistory.points(sn, DAY_MS, now) }
-    val continuity = remember(tick) { BatteryHistory.continuityMs() }
     var showSheet by remember { mutableStateOf(false) }
 
     WzCard(modifier = modifier, padding = 14.dp) {
@@ -79,7 +78,7 @@ fun BatteryRecordCard(sn: String, modifier: Modifier = Modifier) {
             )
         } else {
             HistoryChart(
-                points = points, from = now - DAY_MS, to = now, continuityMs = continuity,
+                points = points, from = now - DAY_MS, to = now,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(136.dp),
             )
         }
@@ -96,7 +95,6 @@ private fun BatteryRecordSheet(sn: String, onDismiss: () -> Unit) {
     val now = remember(tick, range) { System.currentTimeMillis() }
     val window = if (range == 0) DAY_MS else 7 * DAY_MS
     val points = remember(sn, tick, range) { BatteryHistory.points(sn, window, now) }
-    val continuity = remember(tick) { BatteryHistory.continuityMs() }
 
     WzSheet(onDismiss = onDismiss, title = "电量记录") {
         WzSegs(
@@ -105,7 +103,7 @@ private fun BatteryRecordSheet(sn: String, onDismiss: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         HistoryChart(
-            points = points, from = now - window, to = now, continuityMs = continuity,
+            points = points, from = now - window, to = now,
             modifier = Modifier.fillMaxWidth().height(170.dp),
         )
         if (points.isNotEmpty()) {
@@ -134,18 +132,17 @@ private fun BatteryRecordSheet(sn: String, onDismiss: () -> Unit) {
 private data class ChartPt(val t: Long, val soc: Int, val chg: Boolean, val x: Float, val y: Float)
 
 /**
- * 电量曲线：
- * - 普通采样点：相邻点间隔超过 [continuityMs]（中间没记录）就断开，不连线；
- * - 充电中：按「打开即标记」规则，连续充电（含跨断档）用绿色线连起来，并用浅绿底带标出会话区间
- *   （上次在充、这次打开已停 → 底带结束在这次打开的时刻）。
- * - 只有采样点才有圆点；绿色 = 那一刻在充电，灰色 = 静置。
+ * 电量曲线（简约平滑版）：
+ * - 全部采样点用一条平滑曲线连起来（跨断档也连，只看整体趋势）；
+ * - 充电中按「打开即标记」规则用浅绿底带 + 绿色线/绿点标出充电会话
+ *   （上次在充、这次打开已停 → 会话底带结束在这次打开的时刻）；
+ * - 灰点 = 静置，绿点 = 那一刻在充电。
  */
 @Composable
 private fun HistoryChart(
     points: List<BatteryHistory.Point>,
     from: Long,
     to: Long,
-    continuityMs: Long,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -246,26 +243,15 @@ private fun HistoryChart(
             return p
         }
 
-        // 普通连续段（间隔 > continuityMs 断开）
-        val runs = ArrayList<List<ChartPt>>()
-        var cur = ArrayList<ChartPt>()
-        cur.add(pts[0])
-        for (i in 1 until pts.size) {
-            if (pts[i].t - pts[i - 1].t > continuityMs) {
-                if (cur.size > 1) runs.add(cur)
-                cur = ArrayList()
-            }
-            cur.add(pts[i])
-        }
-        if (cur.size > 1) runs.add(cur)
+        // 全部采样点连成一条平滑曲线（跨断档也连，不再出现断点/孤立点）
         val areaBrush = Brush.verticalGradient(
             colors = listOf(cAcc.copy(alpha = 0.16f), cAcc.copy(alpha = 0f)),
             startY = padT, endY = padT + plotH,
         )
-        runs.forEach { run ->
-            drawPath(areaOf(run), brush = areaBrush)
+        if (pts.size > 1) {
+            drawPath(areaOf(pts), brush = areaBrush)
             drawPath(
-                smoothPath(run), color = cMut.copy(alpha = 0.55f),
+                smoothPath(pts), color = cMut.copy(alpha = 0.55f),
                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }

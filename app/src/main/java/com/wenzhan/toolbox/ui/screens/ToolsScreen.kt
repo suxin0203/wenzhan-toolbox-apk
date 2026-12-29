@@ -48,15 +48,17 @@ fun ToolsScreen(onOpenMore: () -> Unit, onOpenQr: () -> Unit, onOpenBase64: () -
                 icon = Icons.Outlined.Schedule, iconTint = Acc, iconBg = AccSoft,
                 onClick = onOpenTimestamp, end = { WzChevron() },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
+            WzSecTitle("电车工具")
+            Spacer(Modifier.height(8.dp))
             WzRow(
                 title = "小牛调压", sub = "蓝牙连接 · 48 / 60 / 72V 调压",
                 icon = Icons.Outlined.ElectricBike, iconTint = Acc, iconBg = AccSoft,
                 onClick = onOpenNiu, end = { WzChevron() },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
             WzSecTitle("更多")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             WzRow(
                 title = "门锁密码", sub = "离线生成 8 位临时密码",
                 icon = Icons.Outlined.Lock,

@@ -137,7 +137,4 @@ object BatteryHistory {
         sp?.edit()?.remove(key(sn))?.apply()
         _tick.value = System.currentTimeMillis()
     }
-
-    /** 曲线连续性阈值：常驻监控间隔的 2.5 倍（至少 12 分钟）。超过该间隔视为没记录、不连线。 */
-    fun continuityMs(): Long = maxOf(12 * 60 * 1000L, AppStore.intervalSec.coerceIn(15, 3600) * 2500L)
 }

@@ -110,11 +110,12 @@ object BleWidget {
 
     internal fun bleSizes(widthDp: Int, heightDp: Int, large: Boolean): BleSizes {
         val padH = if (large) 14f else 10f
-        val padV = if (large) 5f else 4f
-        val titleH = if (large) 22f else 20f
+        val padTop = if (large) 5f else 4f
+        val padBottom = if (large) 9f else 7f
+        val titleH = if (large) 30f else 26f
         val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
         val sub = 10.5f * k
-        val fixedV = titleH + padV * 2 + sub * 1.25f + 2f
+        val fixedV = titleH + padTop + padBottom + sub * 1.25f + 2f
         val byHeight = (heightDp - fixedV) / 1.16f
         val byWidth = (widthDp - padH * 2 - 8f) / 2.05f
         val soc = minOf(byHeight, byWidth, 160f).coerceAtLeast(22f)

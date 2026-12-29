@@ -52,10 +52,12 @@ class BatteryHistoryTest {
         val last = p(0, 79, false)
         assertTrue(BatteryHistory.shouldRecord(null, 79, false, 0))
         assertFalse(BatteryHistory.shouldRecord(last, 79, false, 3 * MIN))
-        assertTrue(BatteryHistory.shouldRecord(last, 79, false, 4 * MIN))
-        // 电量变化：1 分钟内可记录
+        assertFalse(BatteryHistory.shouldRecord(last, 79, false, 4 * MIN))
+        assertTrue(BatteryHistory.shouldRecord(last, 79, false, 5 * MIN))
+        // 电量变化也受 5 分钟下限约束（避免密集采样点糊成一片）
         assertFalse(BatteryHistory.shouldRecord(last, 78, false, 30_000))
-        assertTrue(BatteryHistory.shouldRecord(last, 78, false, MIN))
+        assertFalse(BatteryHistory.shouldRecord(last, 78, false, MIN))
+        assertTrue(BatteryHistory.shouldRecord(last, 78, false, 5 * MIN))
         // 充电状态变化：尽快记录（防抖 5 秒）
         assertFalse(BatteryHistory.shouldRecord(last, 79, true, 2_000))
         assertTrue(BatteryHistory.shouldRecord(last, 79, true, 6_000))

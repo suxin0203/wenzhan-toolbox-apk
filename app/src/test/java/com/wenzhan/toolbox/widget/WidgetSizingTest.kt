@@ -8,7 +8,7 @@ class WidgetSizingTest {
 
     @Test fun defaultWidgetPercentIsReasonablyLarge() {
         val s = BatteryWidget.smartSizes(250, 110, large = true, charging = false, metricsShown = true, subShown = false)
-        assertTrue("default 4x2 percent should be ~54dp, got ${s.socDp}", s.socDp in 48f..60f)
+        assertTrue("default 4x2 percent should be ~44dp, got ${s.socDp}", s.socDp in 40f..50f)
         assertEquals(s.socDp * 0.32f, s.unitDp, 0.01f)
     }
 
@@ -16,7 +16,7 @@ class WidgetSizingTest {
         val base = BatteryWidget.smartSizes(250, 110, large = true, charging = false, metricsShown = true, subShown = false)
         val wide = BatteryWidget.smartSizes(360, 180, large = true, charging = false, metricsShown = true, subShown = false)
         val taller = BatteryWidget.smartSizes(250, 200, large = true, charging = false, metricsShown = true, subShown = false)
-        assertTrue("wide+tall 360x180 must be much bigger: ${wide.socDp} vs ${base.socDp}", wide.socDp > base.socDp + 40f)
+        assertTrue("wide+tall 360x180 must be much bigger: ${wide.socDp} vs ${base.socDp}", wide.socDp > base.socDp + 30f)
         assertTrue("tall 250x200 must grow: ${taller.socDp} vs ${base.socDp}", taller.socDp > base.socDp + 30f)
         assertTrue("secondary text grows too", wide.metricsDp > base.metricsDp + 3f)
     }
@@ -35,7 +35,7 @@ class WidgetSizingTest {
         val charging = BatteryWidget.smartSizes(250, 110, large = true, charging = true, metricsShown = true, subShown = false)
         assertTrue("charging adds a line so percent must shrink a bit", charging.socDp < idle.socDp)
         // 仍要给百分比留出足够空间
-        assertTrue(charging.socDp > 34f)
+        assertTrue(charging.socDp > 28f)
     }
 
     @Test fun noDataSubUsesSameCenteredPercent() {
@@ -54,7 +54,7 @@ class WidgetSizingTest {
         val base = BleWidget.bleSizes(250, 110, large = true)
         val big = BleWidget.bleSizes(360, 180, large = true)
         val compact = BleWidget.bleSizes(180, 90, large = false)
-        assertTrue(base.socDp in 48f..60f)
+        assertTrue(base.socDp in 40f..50f)
         assertTrue(big.socDp > base.socDp + 40f)
         assertTrue(compact.socDp >= 22f)
         assertTrue(big.subDp > base.subDp + 3f)

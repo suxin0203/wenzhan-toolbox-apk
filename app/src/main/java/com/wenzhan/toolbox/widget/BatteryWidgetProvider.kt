@@ -112,11 +112,12 @@ object BatteryWidget {
         subShown: Boolean,
     ): SmartSizes {
         val padH = if (large) 14f else 10f
-        val padV = if (large) 5f else 4f
-        val titleH = if (large) 22f else 20f
+        val padTop = if (large) 5f else 4f
+        val padBottom = if (large) 9f else 7f
+        val titleH = if (large) 30f else 26f
         val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
         val small = 10.5f * k
-        val fixedV = titleH + padV * 2 +
+        val fixedV = titleH + padTop + padBottom +
             (if (charging) small * 1.25f + 1f else 0f) +
             (if (metricsShown) small * 1.25f + 1f else 0f) +
             (if (subShown) small * 1.25f + 2f else 0f)

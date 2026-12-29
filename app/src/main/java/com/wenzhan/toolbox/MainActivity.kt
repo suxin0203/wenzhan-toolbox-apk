@@ -55,9 +55,16 @@ class MainActivity : ComponentActivity() {
                 val bgColor = Bg
                 SideEffect {
                     val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
-                    WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark
+                    val insets = WindowCompat.getInsetsController(window, view)
+                    insets.isAppearanceLightStatusBars = !dark
+                    insets.isAppearanceLightNavigationBars = !dark
                     @Suppress("DEPRECATION")
-                    runCatching { window.statusBarColor = bgColor.toArgb() }
+                    runCatching {
+                        // 状态栏 / 导航栏 / 窗口底色统一成页面背景色：全屏截图时四角与边缘也是同一块背景，不出现异色框
+                        window.statusBarColor = bgColor.toArgb()
+                        window.navigationBarColor = bgColor.toArgb()
+                        window.isNavigationBarContrastEnforced = false
+                    }
                 }
                 ToolboxApp(activity = this)
             }

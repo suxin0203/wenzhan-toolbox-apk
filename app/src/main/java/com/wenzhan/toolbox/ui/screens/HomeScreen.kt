@@ -833,9 +833,10 @@ private fun SegmentBattery(pct: Int, fc: Color) {
             Modifier
                 .weight(1f)
                 .height(100.dp)
-                .border(3.dp, Txt.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
-                .background(Txt.copy(alpha = 0.05f), RoundedCornerShape(22.dp))
-                .padding(7.dp)
+                .border(3.dp, Txt.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                .background(Txt.copy(alpha = 0.05f), RoundedCornerShape(20.dp))
+                // 左右多留一点内边距 + 两端电芯略窄，避免贴着圆角边框被“挡住”
+                .padding(start = 11.dp, end = 11.dp, top = 7.dp, bottom = 7.dp)
         ) {
             val innerW = maxWidth
             // 一个无限动画源带 10 路错峰涟漪 + 1 路呼吸（调用顺序固定，重组稳定）
@@ -868,11 +869,12 @@ private fun SegmentBattery(pct: Int, fc: Color) {
                         i == full && frac > 0f -> SegState.Part(frac)
                         else -> SegState.Off
                     }
+                    val cellWeight = if (i == 0 || i == CHARGE_SEGMENTS - 1) 0.78f else 1f
                     Segment(
                         st, fc,
                         ripple = if (motion) ripples[i].value else 1f,
                         breath = if (motion) breath.value else 1f,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(cellWeight).fillMaxHeight(),
                     )
                 }
             }

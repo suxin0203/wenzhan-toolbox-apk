@@ -26,9 +26,8 @@ object BatteryHistory {
 
     const val KEEP_MS = 7L * 24 * 3600 * 1000
     private const val MAX_POINTS = 2600
-    private const val MIN_INTERVAL_MS = 4 * 60 * 1000L   // 同值最小采样间隔
-    private const val SOC_CHANGE_MIN_MS = 60 * 1000L     // 电量变化最小间隔
-    private const val STATE_CHANGE_MIN_MS = 5 * 1000L    // 充电状态变化最小间隔
+    private const val MIN_INTERVAL_MS = 5 * 60 * 1000L   // 采样最小间隔（5 分钟，电量变化也受此下限）
+    private const val STATE_CHANGE_MIN_MS = 5 * 1000L    // 充电状态变化（开始/结束标记）尽快记录
 
     private const val PREFS = "wenzhan_history"
 
@@ -56,7 +55,6 @@ object BatteryHistory {
         if (last == null) return true
         return when {
             last.chg != charging -> now - last.t >= STATE_CHANGE_MIN_MS
-            last.soc != soc -> now - last.t >= SOC_CHANGE_MIN_MS
             else -> now - last.t >= MIN_INTERVAL_MS
         }
     }

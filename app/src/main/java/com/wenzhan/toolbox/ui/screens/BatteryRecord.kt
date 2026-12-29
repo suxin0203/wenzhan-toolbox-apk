@@ -53,7 +53,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private const val DAY_MS = 24L * 3600 * 1000
+private const val HOUR_MS = 3600_000L
+private const val DAY_MS = 24L * HOUR_MS
+private const val WEEK_MS = 7 * DAY_MS
 
 /**
  * 首页「电量记录」卡：标题 + 24 小时曲线（无统计、无说明文字，保持简约）。
@@ -63,13 +65,13 @@ private const val DAY_MS = 24L * 3600 * 1000
 fun BatteryRecordCard(sn: String, modifier: Modifier = Modifier) {
     val tick by BatteryHistory.tick.collectAsStateWithLifecycle()
     val now = remember(tick) { System.currentTimeMillis() }
-    val points = remember(sn, tick) { BatteryHistory.points(sn, DAY_MS, now) }
+    val points = remember(sn, tick) { BatteryHistory.points(sn, 7 * HOUR_MS, now) }
     var showSheet by remember { mutableStateOf(false) }
 
     WzCard(modifier = modifier, padding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("电量记录", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Txt, modifier = Modifier.weight(1f))
-            WzLink("24 小时 ›", onClick = { showSheet = true }, fontSize = 11.5.sp)
+            WzLink("7 小时 ›", onClick = { showSheet = true }, fontSize = 11.5.sp)
         }
         if (points.isEmpty()) {
             Text(
@@ -78,7 +80,7 @@ fun BatteryRecordCard(sn: String, modifier: Modifier = Modifier) {
             )
         } else {
             HistoryChart(
-                points = points, from = now - DAY_MS, to = now,
+                points = points, from = now - 7 * HOUR_MS, to = now,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(136.dp),
             )
         }
@@ -90,15 +92,19 @@ fun BatteryRecordCard(sn: String, modifier: Modifier = Modifier) {
 @Composable
 private fun BatteryRecordSheet(sn: String, onDismiss: () -> Unit) {
     val tick by BatteryHistory.tick.collectAsStateWithLifecycle()
-    var range by remember { mutableIntStateOf(0) } // 0=24小时 1=7天
+    var range by remember { mutableIntStateOf(0) } // 0=7小时 1=24小时 2=7天
     var confirmClear by remember { mutableStateOf(false) }
     val now = remember(tick, range) { System.currentTimeMillis() }
-    val window = if (range == 0) DAY_MS else 7 * DAY_MS
+    val window = when (range) {
+        0 -> 7 * HOUR_MS
+        1 -> DAY_MS
+        else -> WEEK_MS
+    }
     val points = remember(sn, tick, range) { BatteryHistory.points(sn, window, now) }
 
     WzSheet(onDismiss = onDismiss, title = "电量记录") {
         WzSegs(
-            items = listOf("24 小时", "7 天"), selected = range,
+            items = listOf("7 小时", "24 小时", "7 天"), selected = range,
             onSelect = { range = it }, modifier = Modifier.fillMaxWidth(), small = true,
         )
         Spacer(Modifier.height(8.dp))
@@ -282,17 +288,23 @@ private fun HistoryChart(
         }
 
         // 点（绿色=那一刻在充电，灰色=静置；最后一个点带光圈）
+        // 点按屏幕间距抽稀：密集采样不再满屏白圈，只保留首尾、充电状态切换点，其余每 ≥16dp 才画一个
         val last = pts.last()
         drawCircle(color = cAcc.copy(alpha = 0.16f), radius = 10.dp.toPx(), center = Offset(last.x, last.y))
-        pts.forEach { p ->
-            val isLast = p === last
+        val dotGap = 16.dp.toPx()
+        var lastDotX = Float.NEGATIVE_INFINITY
+        pts.forEachIndexed { idx, p ->
+            val isLast = idx == pts.lastIndex
+            val boundary = idx == 0 || p.chg != pts[idx - 1].chg
+            if (!(isLast || boundary || p.x - lastDotX >= dotGap)) return@forEachIndexed
             val radius = when {
-                isLast -> 3.8.dp.toPx()
-                p.chg -> 3.1.dp.toPx()
-                else -> 2.9.dp.toPx()
+                isLast -> 3.6.dp.toPx()
+                p.chg -> 3.0.dp.toPx()
+                else -> 2.6.dp.toPx()
             }
-            drawCircle(color = cCard, radius = radius + 1.4.dp.toPx(), center = Offset(p.x, p.y))
+            if (isLast) drawCircle(color = cCard, radius = radius + 1.3.dp.toPx(), center = Offset(p.x, p.y))
             drawCircle(color = if (p.chg) cAcc else cMut, radius = radius, center = Offset(p.x, p.y))
+            lastDotX = p.x
         }
 
         // X 轴刻度

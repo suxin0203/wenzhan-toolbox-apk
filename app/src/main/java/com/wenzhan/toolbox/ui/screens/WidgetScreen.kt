@@ -1,5 +1,9 @@
 package com.wenzhan.toolbox.ui.screens
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,15 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wenzhan.toolbox.ui.components.Mono
 import com.wenzhan.toolbox.ui.components.WzAppBar
+import com.wenzhan.toolbox.ui.components.WzBtn
+import com.wenzhan.toolbox.ui.components.WzBtnKind
 import com.wenzhan.toolbox.ui.components.WzCard
 import com.wenzhan.toolbox.ui.components.WzSecTitle
 import com.wenzhan.toolbox.ui.components.WzSegs
 import com.wenzhan.toolbox.ui.theme.Mut
+import com.wenzhan.toolbox.widget.BatteryBleWidgetProvider
+import com.wenzhan.toolbox.widget.BatteryWidgetProvider
 
 // 组件固定深色底，不随 App 主题变化（与 widget/ 下 RemoteViews 的颜色保持一致）
 private val WgBg = Color(0xFF12161F)
@@ -55,6 +64,7 @@ private val WgDim = Color(0xFF5C6575)
  */
 @Composable
 fun WidgetScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     var smartState by remember { mutableIntStateOf(0) } // 0 充电中 1 静置 2 刷新失败 3 初始
     var bleState by remember { mutableIntStateOf(0) }   // 0 正常 1 无数据
 
@@ -84,6 +94,12 @@ fun WidgetScreen(onBack: () -> Unit) {
                     else -> WgSmart(soc = "--", color = WgMut, sub = "打开 APP 刷新")
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            WzBtn(
+                "添加到桌面",
+                onClick = { pinWidgetToHome(context, BatteryWidgetProvider::class.java) },
+                block = true, kind = WzBtnKind.Line,
+            )
 
             Spacer(Modifier.height(14.dp))
             WzSecTitle("蓝牙组件 · 智霸蓝牙电量", trailing = "4×2")
@@ -102,11 +118,17 @@ fun WidgetScreen(onBack: () -> Unit) {
                     WgBle(soc = "--", color = WgMut, sub = "点右上角扫描")
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            WzBtn(
+                "添加到桌面",
+                onClick = { pinWidgetToHome(context, BatteryBleWidgetProvider::class.java) },
+                block = true, kind = WzBtnKind.Line,
+            )
 
             Spacer(Modifier.height(14.dp))
             WzCard(flat = true, tight = true) {
                 Text("点击打开 App · 右上角刷新 · 固定深色底", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut)
-                Text("添加方式：桌面空白处长按 → 小组件 → 文栈工具箱", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut, modifier = Modifier.padding(top = 6.dp))
+                Text("添加方式：点上方「添加到桌面」，或长按桌面 → 小组件", fontSize = 11.5.sp, lineHeight = 18.sp, color = Mut, modifier = Modifier.padding(top = 6.dp))
                 Text("蓝牙组件自动刷新间隔在「电池 → 蓝牙电池 → 高级与诊断」里设置。", fontSize = 11.5.sp, lineHeight = 18.sp, color = WgAcc, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -131,13 +153,13 @@ private fun WgSmart(
         m.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(22.dp)) {
+        Box(Modifier.fillMaxWidth().height(if (compact) 26.dp else 30.dp)) {
             Text("智霸锂电", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
             Box(
-                Modifier.size(22.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                Modifier.size(if (compact) 26.dp else 30.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(12.dp))
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(if (compact) 14.dp else 16.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -174,13 +196,13 @@ private fun WgBle(soc: String, color: Color, sub: String) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(22.dp)) {
+        Box(Modifier.fillMaxWidth().height(30.dp)) {
             Text("智霸蓝牙电量", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
             Box(
-                Modifier.size(22.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                Modifier.size(30.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(12.dp))
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(16.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -191,4 +213,21 @@ private fun WgBle(soc: String, color: Color, sub: String) {
         }
         Text(sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (soc == "--") WgMut else WgTxt, modifier = Modifier.padding(top = 2.dp))
     }
+}
+
+/** 应用内一键把小组件 pin 到桌面（系统弹确认框；桌面不支持时给出手动添加提示）。 */
+private fun pinWidgetToHome(context: Context, provider: Class<*>) {
+    val mgr = AppWidgetManager.getInstance(context)
+    val comp = ComponentName(context, provider)
+    val supported = runCatching { mgr.isRequestPinAppWidgetSupported }.getOrDefault(false)
+    if (!supported) {
+        Toast.makeText(context, "当前桌面不支持一键添加，请长按桌面 → 小组件", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val ok = runCatching { mgr.requestPinAppWidget(comp, null, null) }.getOrDefault(false)
+    Toast.makeText(
+        context,
+        if (ok) "请在桌面确认添加" else "添加失败，请长按桌面 → 小组件",
+        Toast.LENGTH_SHORT,
+    ).show()
 }

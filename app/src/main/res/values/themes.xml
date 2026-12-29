@@ -1,8 +1,10 @@
 <resources>
     <style name="Theme.WenzhanToolbox" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F7F8FA</item>
-        <item name="android:statusBarColor">#F7F8FA</item>
-        <item name="android:navigationBarColor">#F7F8FA</item>
+        <item name="android:windowBackground">#F4F6F9</item>
+        <item name="android:statusBarColor">#F4F6F9</item>
+        <item name="android:navigationBarColor">#F4F6F9</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

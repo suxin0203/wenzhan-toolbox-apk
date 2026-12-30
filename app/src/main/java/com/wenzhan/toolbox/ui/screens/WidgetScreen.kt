@@ -153,13 +153,36 @@ private fun WgSmart(
         m.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(if (compact) 26.dp else 30.dp)) {
-            Text("智霸锂电", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
+        Box(Modifier.fillMaxWidth().height(if (compact) 30.dp else 36.dp)) {
+            if (charge != null) {
+                // 充电中：顶部显示 5A / 10A / 20A 档位（与实际小组件一致，选中 10A 示例）
+                Row(
+                    Modifier.fillMaxWidth().padding(end = if (compact) 36.dp else 42.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("5A", "10A", "20A").forEachIndexed { i, label ->
+                        val sel = i == 1
+                        Box(
+                            Modifier.weight(1f).height(if (compact) 22.dp else 26.dp).clip(CircleShape)
+                                .background(if (sel) WgAcc else Color(0x1FFFFFFF)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label, fontSize = if (compact) 9.5.sp else 11.sp, fontWeight = FontWeight.Bold,
+                                color = if (sel) Color(0xFF06231D) else WgTxt,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text("智霸锂电", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
+            }
             Box(
-                Modifier.size(if (compact) 26.dp else 30.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                Modifier.size(if (compact) 30.dp else 36.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(if (compact) 14.dp else 16.dp))
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(if (compact) 18.dp else 20.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -196,13 +219,13 @@ private fun WgBle(soc: String, color: Color, sub: String) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(WgBg).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(30.dp)) {
+        Box(Modifier.fillMaxWidth().height(36.dp)) {
             Text("智霸蓝牙电量", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = WgMut, modifier = Modifier.align(Alignment.Center))
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
+                Modifier.size(36.dp).clip(CircleShape).background(Color(0x14FFFFFF)).align(Alignment.CenterEnd),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Refresh, null, tint = WgAcc, modifier = Modifier.size(20.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {

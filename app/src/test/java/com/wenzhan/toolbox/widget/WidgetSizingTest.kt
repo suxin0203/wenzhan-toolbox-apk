@@ -8,7 +8,7 @@ class WidgetSizingTest {
 
     @Test fun defaultWidgetPercentIsReasonablyLarge() {
         val s = BatteryWidget.smartSizes(250, 110, large = true, charging = false, metricsShown = true, subShown = false)
-        assertTrue("default 4x2 percent should be ~44dp, got ${s.socDp}", s.socDp in 40f..50f)
+        assertTrue("default 4x2 percent should be ~40dp, got ${s.socDp}", s.socDp in 35f..45f)
         assertEquals(s.socDp * 0.32f, s.unitDp, 0.01f)
     }
 
@@ -35,12 +35,12 @@ class WidgetSizingTest {
         val charging = BatteryWidget.smartSizes(250, 110, large = true, charging = true, metricsShown = true, subShown = false)
         assertTrue("charging adds a line so percent must shrink a bit", charging.socDp < idle.socDp)
         // 仍要给百分比留出足够空间
-        assertTrue(charging.socDp > 28f)
+        assertTrue(charging.socDp > 25f)
     }
 
     @Test fun noDataSubUsesSameCenteredPercent() {
         val noData = BatteryWidget.smartSizes(250, 110, large = true, charging = false, metricsShown = false, subShown = true)
-        assertTrue(noData.socDp > 40f)
+        assertTrue(noData.socDp > 35f)
         assertTrue(noData.subDp > 8f)
     }
 
@@ -54,7 +54,7 @@ class WidgetSizingTest {
         val base = BleWidget.bleSizes(250, 110, large = true)
         val big = BleWidget.bleSizes(360, 180, large = true)
         val compact = BleWidget.bleSizes(180, 90, large = false)
-        assertTrue(base.socDp in 40f..50f)
+        assertTrue(base.socDp in 35f..45f)
         assertTrue(big.socDp > base.socDp + 40f)
         assertTrue(compact.socDp >= 22f)
         assertTrue(big.subDp > base.subDp + 3f)

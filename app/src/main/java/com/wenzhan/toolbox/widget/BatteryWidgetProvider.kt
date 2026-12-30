@@ -3,18 +3,23 @@ package com.wenzhan.toolbox.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import com.wenzhan.toolbox.R
 import com.wenzhan.toolbox.core.battery.BatteryFormat
 import com.wenzhan.toolbox.core.battery.BatteryRepository
 import com.wenzhan.toolbox.data.AppStore
+import kotlinx.coroutines.runBlocking
 import java.util.Locale
 
 /**
@@ -30,6 +35,8 @@ class BatteryWidgetProvider : AppWidgetProvider() {
         BatteryWidget.push(context, BatteryRepository.state.value)
         // 有登录+编号时主动拉一次新数据(完成后仓库会再推送刷新小组件)
         if (AppStore.token.isNotEmpty() && AppStore.batterySn.isNotEmpty()) BatteryRepository.refresh()
+        // 顺便同步一次当前充电限流档位（用于充电时高亮 5A/10A/20A）
+        BatteryWidget.syncChargeLimit(context, goAsync())
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -44,17 +51,30 @@ class BatteryWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
-            AppStore.init(context)
-            // 手动刷新：仓库刷新完成(成功/失败/失效)会自动推送小组件
-            BatteryRepository.refresh()
-            return
+        when (intent.action) {
+            ACTION_REFRESH -> {
+                AppStore.init(context)
+                // 手动刷新：仓库刷新完成(成功/失败/失效)会自动推送小组件
+                BatteryRepository.refresh()
+                BatteryWidget.syncChargeLimit(context, goAsync())
+                return
+            }
+            ACTION_SET_CURRENT -> {
+                AppStore.init(context)
+                val amp = intent.getIntExtra(EXTRA_CURRENT, 0)
+                if (amp == 5 || amp == 10 || amp == 20) {
+                    BatteryWidget.setChargeCurrent(context, amp, goAsync())
+                }
+                return
+            }
         }
         super.onReceive(context, intent)
     }
 
     companion object {
         const val ACTION_REFRESH = "com.wenzhan.toolbox.widget.ACTION_BATTERY_REFRESH"
+        const val ACTION_SET_CURRENT = "com.wenzhan.toolbox.widget.ACTION_SET_CURRENT"
+        const val EXTRA_CURRENT = "current"
     }
 }
 
@@ -75,6 +95,15 @@ object BatteryWidget {
     private const val K_CHARGING = "smart_charging"
     private const val K_POWER = "smart_power"
     private const val K_CURRENT = "smart_current"
+    private const val K_LIMIT = "smart_limit"
+    private const val K_LIMIT_SN = "smart_limit_sn"
+
+    /** 充电时可点的三档限流（安培 -> 按钮 id） */
+    private val GEARS = listOf(
+        5 to R.id.widget_gear5,
+        10 to R.id.widget_gear10,
+        20 to R.id.widget_gear20,
+    )
 
     /** 组件展示所需的扁平字段（与 RemoteViews 一一对应，便于持久化/恢复）。 */
     private data class SmartData(
@@ -101,7 +130,7 @@ object BatteryWidget {
     }
 
     /** 自适应字号（dp，不受系统字体缩放影响）：百分比尽量占满可用宽高，其余文案按 min(宽/250, 高/110) 等比放大。 */
-    internal data class SmartSizes(val socDp: Float, val unitDp: Float, val chargeDp: Float, val metricsDp: Float, val subDp: Float)
+    internal data class SmartSizes(val socDp: Float, val unitDp: Float, val chargeDp: Float, val metricsDp: Float, val subDp: Float, val gearDp: Float)
 
     internal fun smartSizes(
         widthDp: Int,
@@ -114,9 +143,10 @@ object BatteryWidget {
         val padH = if (large) 14f else 10f
         val padTop = if (large) 5f else 4f
         val padBottom = if (large) 9f else 7f
-        val titleH = if (large) 30f else 26f
+        val titleH = if (large) 36f else 30f
         val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
         val small = 10.5f * k
+        val gear = ((if (large) 11f else 9.5f) * k).coerceIn(8.5f, 15f)
         val fixedV = titleH + padTop + padBottom +
             (if (charging) small * 1.25f + 1f else 0f) +
             (if (metricsShown) small * 1.25f + 1f else 0f) +
@@ -124,7 +154,7 @@ object BatteryWidget {
         val byHeight = (heightDp - fixedV) / 1.16f
         val byWidth = (widthDp - padH * 2 - 8f) / 2.05f
         val soc = minOf(byHeight, byWidth, 150f).coerceAtLeast(22f)
-        return SmartSizes(soc, soc * 0.32f, small, small, small)
+        return SmartSizes(soc, soc * 0.32f, small, small, small, gear)
     }
 
     private fun formatCurrent(a: Double): String = when {
@@ -175,6 +205,65 @@ object BatteryWidget {
         )
     }
 
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** 读上次已知的充电限流档位（仅当属于当前电池编号时有效）。 */
+    private fun loadLimit(ctx: Context): Int? = runCatching {
+        val p = prefs(ctx)
+        val sn = p.getString(K_LIMIT_SN, "") ?: ""
+        if (sn.isEmpty() || sn != AppStore.batterySn.uppercase()) return@runCatching null
+        p.getInt(K_LIMIT, 0).takeIf { it == 5 || it == 10 || it == 20 }
+    }.getOrNull()
+
+    private fun saveLimit(ctx: Context, amp: Int) {
+        runCatching {
+            prefs(ctx).edit().putString(K_LIMIT_SN, AppStore.batterySn.uppercase()).putInt(K_LIMIT, amp).apply()
+        }
+    }
+
+    /** 后台同步当前充电限流档位（用于充电时高亮对应档位）；完成后重推组件。 */
+    fun syncChargeLimit(ctx: Context, pending: BroadcastReceiver.PendingResult) {
+        Thread {
+            try {
+                if (AppStore.token.isNotEmpty() && AppStore.batterySn.isNotEmpty()) {
+                    val (cur, _) = runBlocking { BatteryRepository.chargeCurrent() }
+                    if (cur != null) {
+                        saveLimit(ctx, cur)
+                        push(ctx, BatteryRepository.state.value)
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+
+    /** 小组件上点 5A / 10A / 20A：直接调用云端限流接口，Toast 反馈并刷新高亮。 */
+    fun setChargeCurrent(ctx: Context, amp: Int, pending: BroadcastReceiver.PendingResult) {
+        Thread {
+            var msg: String? = null
+            try {
+                val r = runBlocking { BatteryRepository.chargeCurrentSet(amp, 20) }
+                if (r.ok) {
+                    saveLimit(ctx, amp)
+                    push(ctx, BatteryRepository.state.value)
+                    msg = "已设置 ${amp}A"
+                } else {
+                    msg = r.message.ifBlank { "设置失败" }
+                }
+            } catch (t: Throwable) {
+                msg = t.message ?: "设置失败"
+            } finally {
+                val m = msg
+                if (m != null) Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(ctx.applicationContext, m, Toast.LENGTH_SHORT).show()
+                }
+                pending.finish()
+            }
+        }.start()
+    }
+
     /** 把最新状态渲染到桌面全部小组件实例；逐实例按自身尺寸选布局；任意线程可调。 */
     fun push(context: Context?, state: BatteryRepository.UiState) {
         val ctx = context ?: return
@@ -203,8 +292,9 @@ object BatteryWidget {
         val layout = if (dims.large) R.layout.widget_battery_large else R.layout.widget_battery
         val rv = RemoteViews(ctx.packageName, layout)
         val sizes: SmartSizes
+        val limit = loadLimit(ctx)
         if (data != null) {
-            renderData(rv, data)
+            renderData(rv, data, limit)
             sizes = smartSizes(dims.widthDp, dims.heightDp, dims.large, charging = data.charging, metricsShown = true, subShown = false)
         } else {
             when {
@@ -218,6 +308,7 @@ object BatteryWidget {
         // 整卡点击进 APP;右上角刷新按钮独立广播
         rv.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
         rv.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(ctx))
+        GEARS.forEach { (amp, id) -> rv.setOnClickPendingIntent(id, gearIntent(ctx, amp)) }
         return rv
     }
 
@@ -232,9 +323,12 @@ object BatteryWidget {
         dp(R.id.widget_voltage, s.metricsDp)
         dp(R.id.widget_dot1, s.metricsDp)
         dp(R.id.widget_dot2, s.metricsDp)
+        dp(R.id.widget_gear5, s.gearDp)
+        dp(R.id.widget_gear10, s.gearDp)
+        dp(R.id.widget_gear20, s.gearDp)
     }
 
-    private fun renderData(rv: RemoteViews, d: SmartData) {
+    private fun renderData(rv: RemoteViews, d: SmartData, limit: Int?) {
         val socColor = when {
             d.soc < 20 -> COL_BAD
             d.soc <= 30 -> COL_WARN
@@ -282,8 +376,18 @@ object BatteryWidget {
             rv.setTextViewText(R.id.widget_charge, parts.joinToString(" · "))
             rv.setTextColor(R.id.widget_charge, COL_ACCENT)
             rv.setViewVisibility(R.id.widget_charge, View.VISIBLE)
+            // 充电时顶部标题换成 5A / 10A / 20A 档位按钮，可直调限流
+            rv.setViewVisibility(R.id.widget_title, View.GONE)
+            rv.setViewVisibility(R.id.widget_gears, View.VISIBLE)
+            GEARS.forEach { (amp, id) ->
+                val selected = limit == amp
+                rv.setInt(id, "setBackgroundResource", if (selected) R.drawable.widget_gear_on else R.drawable.widget_gear_off)
+                rv.setTextColor(id, if (selected) 0xFF06231D.toInt() else COL_TEXT)
+            }
         } else {
             rv.setViewVisibility(R.id.widget_charge, View.GONE)
+            rv.setViewVisibility(R.id.widget_gears, View.GONE)
+            rv.setViewVisibility(R.id.widget_title, View.VISIBLE)
         }
     }
 
@@ -293,6 +397,8 @@ object BatteryWidget {
         rv.setViewVisibility(R.id.widget_soc_unit, View.GONE)
         rv.setViewVisibility(R.id.widget_metrics, View.GONE)
         rv.setViewVisibility(R.id.widget_charge, View.GONE)
+        rv.setViewVisibility(R.id.widget_gears, View.GONE)
+        rv.setViewVisibility(R.id.widget_title, View.VISIBLE)
         rv.setTextViewText(R.id.widget_sub, subText)
         rv.setTextColor(R.id.widget_sub, subColor)
         rv.setViewVisibility(R.id.widget_sub, View.VISIBLE)
@@ -310,6 +416,15 @@ object BatteryWidget {
         PendingIntent.getBroadcast(
             ctx, 1,
             Intent(ctx, BatteryWidgetProvider::class.java).setAction(BatteryWidgetProvider.ACTION_REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun gearIntent(ctx: Context, amp: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx, 20 + amp,
+            Intent(ctx, BatteryWidgetProvider::class.java)
+                .setAction(BatteryWidgetProvider.ACTION_SET_CURRENT)
+                .putExtra(BatteryWidgetProvider.EXTRA_CURRENT, amp),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }

@@ -112,7 +112,7 @@ object BleWidget {
         val padH = if (large) 14f else 10f
         val padTop = if (large) 5f else 4f
         val padBottom = if (large) 9f else 7f
-        val titleH = if (large) 30f else 26f
+        val titleH = if (large) 36f else 30f
         val k = minOf(widthDp / 250f, heightDp / 110f).coerceIn(0.85f, 2.4f)
         val sub = 10.5f * k
         val fixedV = titleH + padTop + padBottom + sub * 1.25f + 2f

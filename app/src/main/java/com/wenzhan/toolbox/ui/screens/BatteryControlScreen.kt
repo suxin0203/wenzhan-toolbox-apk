@@ -89,7 +89,7 @@ fun BatteryControlScreen(onBack: () -> Unit) {
                     Text("电池控制需要智霸账户与电池编号", fontSize = 12.5.sp, color = Mut, modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch, tempRaw = snap?.temp)
+                BatteryControlCard(mosFromSnapshot = snap?.mosSwitch)
             }
         }
     }
@@ -100,10 +100,8 @@ fun BatteryControlScreen(onBack: () -> Unit) {
  * MOS 放电开关（二次确认+任务轮询）、充电限流（档位+自定义）、电池出厂信息、鸣笛寻电池（15s 节流）。
  */
 @Composable
-private fun BatteryControlCard(mosFromSnapshot: Int?, tempRaw: String?) {
+private fun BatteryControlCard(mosFromSnapshot: Int?) {
     val scope = rememberCoroutineScope()
-    val tempC = tempRaw?.let { BatteryFormat.tempC(it).toDoubleOrNull() }
-    val tempCold = tempC != null && tempC < BatteryFormat.TEMP_COLD_BELOW
     var mosOn by remember { mutableStateOf<Boolean?>(null) } // null=未知
     var mosBusy by remember { mutableStateOf(false) }
     var mosMsg by remember { mutableStateOf("") }
@@ -242,12 +240,6 @@ private fun BatteryControlCard(mosFromSnapshot: Int?, tempRaw: String?) {
         if (!specOk) {
             Text("规格获取失败，按默认档位处理", fontSize = 11.5.sp, color = Warn, modifier = Modifier.padding(top = 4.dp))
         }
-        if (tempCold) {
-            Text(
-                "电芯温度 ${BatteryFormat.tempC(tempRaw ?: "")}°C · 低于 12°C 不建议大电流充电",
-                fontSize = 11.5.sp, color = Warn, modifier = Modifier.padding(top = 4.dp),
-            )
-        }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             gears.forEach { g ->
@@ -323,10 +315,7 @@ private fun BatteryControlCard(mosFromSnapshot: Int?, tempRaw: String?) {
     pendingChargeSet?.let { target ->
         WzDialog(
             title = "设置充电限流为 ${target}A？",
-            body = buildString {
-                append("当前 ${chargeCur?.let { "${it}A" } ?: "未知"} → ${target}A")
-                if (tempCold) append("\n当前电芯温度 ${BatteryFormat.tempC(tempRaw ?: "")}°C，低于 12°C 不建议大电流充电。")
-            },
+            body = "当前 ${chargeCur?.let { "${it}A" } ?: "未知"} → ${target}A",
             confirmText = "确认设置",
             onConfirm = {
                 pendingChargeSet = null

@@ -90,7 +90,7 @@ object BatteryFormat {
 
     // ---------- 温度分级（全 App 统一口径） ----------
 
-    /** 低温上限：低于 12°C 不建议 20A 大电流充电。 */
+    /** 低温档分界（仅用于温度颜色分级：<12°C 蓝色）。 */
     const val TEMP_COLD_BELOW = 12.0
     /** 偏高起点。 */
     const val TEMP_WARN_FROM = 45.0
